@@ -95,13 +95,6 @@ export default defineConfig({
       // leaves lightningcss with no targets, and then it folds `animation-timeline` into the
       // `animation` shorthand, which no browser parses.
       cssTarget: ['chrome123', 'firefox121', 'safari26.2', 'ios26.2'],
-      // Silences the bundler's report of Astro's "use astro:head-inject" directive in MDX modules.
-      rolldownOptions: {
-        onwarn(warning, warn) {
-          if (warning.code === 'MODULE_LEVEL_DIRECTIVE' && warning.id?.includes('.mdx')) return;
-          warn(warning);
-        },
-      },
     },
     server: {
       allowedHosts: devAllowedHosts,
