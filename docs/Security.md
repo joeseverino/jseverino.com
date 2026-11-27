@@ -407,7 +407,7 @@ ships to visitors:
   ([`.github/workflows/scorecard.yml`](../.github/workflows/scorecard.yml)).
   The API takes only a result it can verify, so that workflow holds no
   workflow-level env or write permission and runs only Scorecard's approved
-  actions.
+  actions, and a rejected result fails the run.
   The checks below maximum follow from a one-person repo (Branch-Protection,
   Code-Review, Fuzzing, CII-Best-Practices, Contributors), from the
   all-rights-reserved license, and from Vulnerabilities, which counts every
