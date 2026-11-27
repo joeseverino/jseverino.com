@@ -5,6 +5,8 @@
     "wcag/h37": "error",
     "heading-level": "error",
     "empty-title": "error",
-    "element-required-content": "error"
+    "element-required-content": "error",
+    "aria-hidden-html": "error",
+    "aria-hidden-body": "error"
   }
 }

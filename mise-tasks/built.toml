@@ -11,7 +11,7 @@ hide = true
 run = "lychee --offline --include-fragments --no-progress --index-files index.html --root-dir '{{config_root}}/dist/client' --remap '^https://jseverino\\.com/(.*)$ file://{{config_root}}/dist/client/$1' --exclude '^file://.*/dist/client/(?:api|__sitedrift|cdn-cgi)/' dist/client"
 
 ["built:html"]
-description = "html-validate: every built page has a non-empty <title>, repeats no id, gives every <img> alt, and opens its headings at one h1 without skipping a level; and no literal `::name` directive reaches the page text"
+description = "html-validate: every built page has a non-empty <title>, repeats no id, gives every <img> alt, and opens its headings at one h1 without skipping a level, and hides neither <html> nor <body> from assistive technology; and no literal `::name` directive reaches the page text"
 hide = true
 run = [
   "html-validate --config tests/html-validate.json dist",
