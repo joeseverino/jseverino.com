@@ -124,7 +124,7 @@ hide = true
 # skips the scripts of the dependencies the validator does not use, where
 # .npmrc's strict-allow-scripts would fail it.
 env = { npm_config_loglevel = "error", npm_config_allow_scripts = "re2", npm_config_strict_allow_scripts = "false" }
-run = "npx --yes --package renovate@44.260.3 -- renovate-config-validator --strict --no-global .github/renovate.json"
+run = "npx --yes --package renovate@45.3.1 -- renovate-config-validator --strict --no-global .github/renovate.json"
 
 ["checks:tasks"]
 description = "`mise tasks validate` finds no error in the task definitions: no dependency cycle, missing task, bad usage spec, timeout, glob or file task"

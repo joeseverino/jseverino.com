@@ -100,8 +100,8 @@ jactionlint = { version = "2.6.0", lazy = true }
 # checks:shellcheck, and jactionlint on every workflow `run:` script.
 shellcheck = { version = "0.11.0", lazy = true }
 # make:font's uvx.
-uv = { version = "0.13.9", lazy = true }
-vale = { version = "3.28.1", lazy = true }
+uv = { version = "0.13.10", lazy = true }
+vale = { version = "3.29.0", lazy = true }
 
 # ------------------------------------------------------------ entry points
 # The aggregates CI's jobs and the inner loop run, and the builds they serve.
