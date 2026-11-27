@@ -114,7 +114,7 @@ flowchart TB
     CI -- "site artifact" --> P["preview: a version, wrapped and verified"]
     P --> M["Merge: site land"]
     M --> MCI["ci on main's tip"] --> V["deploy: upload a version, verify it at its preview URL"]
-    V --> L["versions deploy @100%, attest, dist"] --> F["mise run deploy:verify"]
+    V --> L["versions deploy @100%, triggers deploy, attest, dist"] --> F["mise run deploy:verify"]
 
     subgraph CI ["ci on the PR, independent jobs"]
         direction LR

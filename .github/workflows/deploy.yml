@@ -150,6 +150,14 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
 
+      # Versions carry no triggers, so this applies the config's workers_dev and preview_urls.
+      # The config declares no routes or crons, which leaves the custom domain as it is.
+      - name: Apply the triggers
+        run: wrangler triggers deploy --config dist/server/wrangler.json
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+
       - name: Close the deploy check
         if: always() && steps.check.outputs.id != ''
         uses: $/.github/actions/deploy-check
