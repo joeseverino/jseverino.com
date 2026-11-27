@@ -30,7 +30,9 @@ this repository's rules, each with a `description`:
   required checks and is merged like any other.
 
 `mise run checks:renovate` checks a change to the file with Renovate's own
-validator, at the release the task pins.
+validator, at the release the task pins. `mise run checks:lock` fails, offline,
+when `mise.lock` lacks a tool `mise.toml` pins or the URL and checksum a locked
+install needs, which CI's install would otherwise refuse first.
 
 ## Runtime and package manager
 
