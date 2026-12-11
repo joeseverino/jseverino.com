@@ -18,10 +18,11 @@ runs:
   steps:
     # The mise release mise.toml's min_version names, so CI runs the mise every
     # machine is held to; Renovate moves min_version after its release-age hold.
+    # sed, since a job's container image (Playwright's) may carry no Python.
     - name: Read the mise version
       id: mise
       shell: bash
-      run: python3 -c "import tomllib; print('version=' + tomllib.load(open('mise.toml', 'rb'))['min_version'])" >> "$GITHUB_OUTPUT"
+      run: sed -n 's/^min_version = "\(.*\)"$/version=\1/p' mise.toml >> "$GITHUB_OUTPUT"
 
     # Installs the tools mise.toml does not mark lazy, from mise.lock (mise.toml
     # sets `locked`), and exports mise.toml's [env] to every later step. A job
