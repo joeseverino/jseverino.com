@@ -97,6 +97,12 @@ with what it asserts, and CI runs the same tasks. Four aggregates run them:
   `browser:*` suites one at a time.
 - `mise run ci` is `check`, then `browser`.
 
+The builds, the browser suites and `dev:look` take the machine's heavy turn:
+mise's task locks `gate` and `heavy`, which every checkout, worktree and
+project on the machine can name, so two of them never run at once and never
+contend for memory or a suite's fixed port. A task waits for its turn, and
+its timeout starts once it holds it.
+
 mise runs the gates of a phase side by side, prints each one's output whole
 under its name, enforces each task's timeout, and ends on the gates that
 failed; a failing gate prints its own fix. The gates read the committed

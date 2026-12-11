@@ -23,9 +23,9 @@ checkout and never syncs the vault. `mise run fast` runs only the `checks:*`
 gates.
 
 **`mise run browser`**: builds once with the Turnstile test key, then runs
-the three browser suites one at a time against that build (`PREBUILT=1`).
-Each suite run alone builds what it serves, and arguments after a browser task
-go to Playwright: `mise run browser:e2e --ui` opens the interactive runner.
+the three browser suites one at a time against that build. A suite run alone
+builds what it serves first, and arguments after a browser task go to
+Playwright: `mise run browser:e2e --ui` opens the interactive runner.
 Updating the visual baselines follows
 [the baseline rule](../AGENTS.md#visual-baselines). `mise run ci` is `check`
 and then `browser`: every gate the pipeline runs.
@@ -164,7 +164,7 @@ reports an advisory ([`Dependencies.md`](./Dependencies.md)). The publishing wor
 
 - **Usage:** `browser`
 
-Run every browser gate, one at a time: one build with the test site key, then each suite
+Run every browser gate: one build with the test site key, then each suite
 
 ## `build`
 
@@ -176,7 +176,7 @@ Build what every deploy ships: the writeup index, astro build, then the CSP hash
 
 - **Usage:** `build:browser`
 
-Build what the browser suites serve under PREBUILT: the deploy build, with the test site key
+Build what the browser suites serve: the deploy build, with Turnstile's test site key
 
 ## `built`
 
@@ -242,6 +242,8 @@ Verify remote CI and the live production deploy, after the merge deploys, from a
 Start the local dev server
 
 ## `dev:look`
+
+- Depends: build:browser
 
 - **Usage:** `dev:look`
 

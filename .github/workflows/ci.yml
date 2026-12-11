@@ -99,14 +99,10 @@ jobs:
         with:
           astro-cache: 'true'
 
-      # The suite then serves this build (PREBUILT).
-      - name: Build with the test site key
-        run: mise run build:browser
-
+      # The task builds what it serves first (build:browser).
       - name: Cross-browser suite
         run: mise run browser:e2e
         env:
-          PREBUILT: '1'
           PLAYWRIGHT_REPORT: '1'
 
       - name: Summarize results
@@ -153,12 +149,12 @@ jobs:
             title: Visual baselines
             os: macos-26
             browsers: chromium
-            prebuild: false
+            astro-cache: false
           - suite: edge
             title: Edge runtime
             os: ubuntu-26.04
             browsers: ''
-            prebuild: true
+            astro-cache: true
     steps:
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -168,7 +164,7 @@ jobs:
       - name: Set up the toolchain
         uses: $/.github/actions/setup
         with:
-          astro-cache: ${{ matrix.prebuild }}
+          astro-cache: ${{ matrix.astro-cache }}
 
       # A stalled browser download fails here instead of holding the job to its timeout.
       - name: Install browsers
@@ -176,16 +172,10 @@ jobs:
         timeout-minutes: 12
         run: mise run setup:browsers ${{ matrix.browsers }}
 
-      # The suite then serves this build (PREBUILT).
-      - name: Build with the test site key
-        if: matrix.prebuild
-        run: mise run build:browser
-
       - name: ${{ matrix.title }}
         run: mise run "browser:$SUITE"
         env:
           SUITE: ${{ matrix.suite }}
-          PREBUILT: ${{ matrix.prebuild && '1' || '' }}
           PLAYWRIGHT_REPORT: '1'
 
       - name: Summarize results

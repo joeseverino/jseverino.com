@@ -59,6 +59,8 @@ WRANGLER_SEND_METRICS = "false"
 # The engineering docs the docs gates read, as git pathspecs, so a gate reads
 # only tracked files and never a local or untracked copy.
 docs = "README.md AGENTS.md .github/SECURITY.md .github/CONTRIBUTING.md 'docs/*.md' ':(glob)tests/*.md'"
+# Turnstile's always-passing test site key, which the browser suites' builds embed.
+turnstile_test_site_key = "1x00000000000000000000AA"
 # The statuses the online link checks (links:*) count as a live link.
 links_accept = "200,204,206,301,302,303,307,308,403,429,999"
 
@@ -113,7 +115,17 @@ description = "Run every static gate, collect-all (CI job build, first phase)"
 alias = "fast"
 run = "mise run -c ${GATE_REPORT_DIR:+\"--report-file=$GATE_REPORT_DIR/checks.json\"} 'checks:*'"
 
+# A task that loads the machine (a build, a browser suite) takes the heavy
+# turn: mise's task locks `gate` then `heavy`, names every checkout,
+# worktree and project on the machine shares, so two such tasks never run at
+# once, and two suites never contend for one fixed port. A waiting task waits
+# with no limit; its timeout starts once it holds the locks. A task started
+# under a holder (dev:look's build) inherits the turn.
+[task_templates.heavy]
+lock = ["gate", "heavy"]
+
 [tasks.build]
+extends = "heavy"
 description = "Build what every deploy ships: the writeup index, astro build, then the CSP hashes"
 timeout = "10m"
 run = "node bin/build-static.ts"
@@ -122,18 +134,23 @@ run = "node bin/build-static.ts"
 description = "Run every gate on the build in dist/client/, collect-all (CI job build, last phase)"
 run = "mise run -c ${GATE_REPORT_DIR:+\"--report-file=$GATE_REPORT_DIR/built.json\"} 'built:*'"
 
+# The suites that serve dist/ depend on this, so whatever starts one serves a
+# build of the tree it runs in. browser:visual builds its own fixture with the
+# same key.
 [tasks."build:browser"]
-description = "Build what the browser suites serve under PREBUILT: the deploy build, with the test site key"
+extends = "heavy"
+description = "Build what the browser suites serve: the deploy build, with Turnstile's test site key"
 timeout = "10m"
-run = "node tests/browser-test-env.ts build"
+env = { PUBLIC_TURNSTILE_SITE_KEY = "{{vars.turnstile_test_site_key}}" }
+run = "node bin/build-static.ts"
 
-# One suite at a time (-j 1): each starts browsers and a server, and two at
-# once exhaust a small machine's memory. The suites serve this one build.
+# The suites take the heavy turn one at a time. Under -c a task whose
+# dependency failed still starts, so the build runs first as its own step,
+# which stops the run when it fails, and the suites skip their dependency on it.
 [tasks.browser]
-description = "Run every browser gate, one at a time: one build with the test site key, then each suite"
+description = "Run every browser gate: one build with the test site key, then each suite"
 timeout = "45m"
-env = { PREBUILT = "1" }
-run = ["mise run build:browser", "mise run -c -j 1 'browser:*'"]
+run = ["mise run build:browser", "mise run -c --skip-deps 'browser:*'"]
 
 [tasks.ci]
 description = "Run every gate the pipeline runs: check, then the browser suites"
@@ -250,6 +267,8 @@ raw_args = true
 run = "astro preview"
 
 [tasks."dev:look"]
+extends = "heavy"
+depends = ["build:browser"]
 description = "Screenshot pages of the build as `preview` serves it, at each width in light and dark, to see a layout change; exit 1 on a page that scrolls sideways or fails to load"
 raw_args = true
 timeout = "30m"
