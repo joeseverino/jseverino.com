@@ -79,6 +79,16 @@ url = "https://registry.npmjs.org/npm/-/npm-12.2.3.tgz"
 checksum = "sha256:fa0711dd513fa1386bbad3962a292cb813461cb57dedf07d6eb7efe76dffe897"
 url = "https://registry.npmjs.org/npm/-/npm-12.2.3.tgz"
 
+[[tools."npm:renovate"]]
+version = "45.30.1"
+aube = { path = ".mise/locks/npm-renovate/45.30.1~026f02c4", digest = "sha256:8d76ec7a3804209f110df752ede437a9c4cf2d2846ed38bc2cdead23552bae7d" }
+backend = "npm:renovate"
+specifiers = ["45.30.1"]
+
+[tools."npm:renovate".options]
+allow_builds = '["re2"]'
+trust_policy_excludes = '["@yarnpkg/libzip@3.2.2"]'
+
 [[tools.shellcheck]]
 version = "0.12.0"
 backend = "aqua:koalaman/shellcheck"

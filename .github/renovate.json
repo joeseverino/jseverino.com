@@ -102,13 +102,6 @@
       "matchStrings": ["\\bos: (?<depName>ubuntu|macos|windows)-(?<currentValue>\\S+)"],
       "datasourceTemplate": "github-runners",
       "autoReplaceStringTemplate": "os: {{depName}}-{{newValue}}"
-    },
-    {
-      "description": "The Renovate release checks:renovate validates this file with, pinned in the task itself.",
-      "customType": "regex",
-      "managerFilePatterns": ["/^mise-tasks/checks\\.toml$/"],
-      "matchStrings": ["--package (?<depName>renovate)@(?<currentValue>\\S+)"],
-      "datasourceTemplate": "npm"
     }
   ]
 }

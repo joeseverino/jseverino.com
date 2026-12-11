@@ -89,7 +89,8 @@ hint = "Run `mise exec -- playwright install chromium firefox webkit`."
 # It loads @playwright/test from node_modules.
 depends = ["packages"]
 
-# A tool only one gate or task runs is lazy, installed on its first run.
+# A tool only one gate or task runs is lazy, installed on its first run; one
+# the registry does not describe names the commands that install it (lazy_bins).
 [tools]
 node = "26.15.0"
 # npm installs as its own tool, never the one Node bundles; Renovate's npm
@@ -104,6 +105,20 @@ shellcheck = { version = "0.12.0", lazy = true }
 # make:font's uvx.
 uv = { version = "0.13.14", lazy = true }
 vale = { version = "3.31.0", lazy = true }
+
+# checks:renovate's validator.
+[tools."npm:renovate"]
+version = "45.30.1"
+lazy = true
+lazy_bins = ["renovate-config-validator"]
+# re2's install script fetches the RE2 binding Renovate compiles regexes with
+# in production; without it Renovate falls back to JavaScript's RegExp, which
+# accepts patterns RE2 refuses.
+allow_builds = ["re2"]
+# Yarn's lead maintainer published @yarnpkg/libzip 3.2.2 by hand,
+# registry-signed but without the GitHub Actions provenance 3.2.0 and 3.2.1
+# carried.
+trust_policy_excludes = ["@yarnpkg/libzip@3.2.2"]
 
 # ------------------------------------------------------------ entry points
 # The aggregates CI's jobs and the inner loop run, and the builds they serve.

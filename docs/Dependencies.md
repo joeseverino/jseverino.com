@@ -23,14 +23,16 @@ this repository's rules, each with a `description`:
   and the Playwright image the `e2e` job runs in move together, majors included,
   since the image's browsers serve only the release of the same version.
 - Each major comes on its own, except the holds below, which are disabled.
-- Renovate's mise manager moves each mise tool, Node and npm included, across
-  `mise.toml` and `mise.lock` together.
+- Renovate's mise manager moves each mise tool, Node, npm and Renovate's own
+  validator included, across `mise.toml` and `mise.lock` together.
 - Commits go through GitHub's API, so they carry the signature the `main`
   ruleset requires. Nothing merges on its own: each pull request runs the
   required checks and is merged like any other.
 
 `mise run checks:renovate` checks a change to the file with Renovate's own
-validator, at the release the task pins. `mise run checks:lock` fails, offline,
+validator: the `npm:renovate` tool `mise.toml` pins, whose dependency graph
+mise locks under `.mise/locks/`, with the RE2 engine Renovate compiles regexes
+with in production. `mise run checks:lock` fails, offline,
 when `mise.lock` lacks a tool `mise.toml` pins or the URL and checksum a locked
 install needs, which CI's install would otherwise refuse first.
 
