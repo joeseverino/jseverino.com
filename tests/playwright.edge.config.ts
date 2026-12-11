@@ -2,7 +2,7 @@ import { defineConfig } from '@playwright/test';
 import { previewServer, suiteArtifacts, workers } from './browser-test-env.ts';
 
 // `astro preview` serves the build through the Cloudflare adapter's local Worker runtime, which
-// applies _headers, _redirects, wrangler.jsonc's asset handling and the API routes, so
+// applies _headers, _redirects, cloudflare.config.ts's asset handling and the API routes, so
 // tests/edge asserts them as production serves them.
 const PORT = 8788;
 

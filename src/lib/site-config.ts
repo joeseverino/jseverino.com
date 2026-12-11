@@ -3,7 +3,7 @@ export interface SiteIdentity {
   domain: string;
   owner: string;
   github: string;
-  // The Worker's name, as wrangler.jsonc declares it.
+  // The Worker's name, which cloudflare.config.ts deploys.
   worker: string;
   focus: readonly string[];
 }

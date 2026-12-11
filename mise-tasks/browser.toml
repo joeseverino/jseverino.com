@@ -1,6 +1,6 @@
 # The browser suites: `mise run browser` runs every browser:* gate here and
 # under mise-tasks/browser/. Each suite takes the heavy turn (mise.toml), and
-# the two that serve dist/ build it first through `depends`. Arguments after
+# the two that serve the build build it first through `depends`. Arguments after
 # the task name go to Playwright: `mise run browser:e2e --ui`.
 
 ["browser:e2e"]

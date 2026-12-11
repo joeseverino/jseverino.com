@@ -1,20 +1,21 @@
-# The gates on the build in dist/client/: `mise run built` runs every built:*
-# gate, and `mise run check` runs it only after the build succeeded.
+# The gates on the build's static assets (src/lib/build-output.ts): `mise run
+# built` runs every built:* gate, and `mise run check` runs it only after the
+# build succeeded.
 
 ["built:links"]
 description = "Every internal link, src, and srcset in the build, its #fragment included, resolves to an emitted file or a Worker route"
 hide = true
 # Root-relative and https://jseverino.com/ URLs both resolve against the static
 # build; a directory link needs its index.html, as the assets layer serves it.
-# The excluded paths have no file: the Worker routes (`run_worker_first` in
-# wrangler.jsonc) and Cloudflare's own /cdn-cgi/.
-run = "lychee --offline --include-fragments --no-progress --index-files index.html --root-dir '{{config_root}}/dist/client' --remap '^https://jseverino\\.com/(.*)$ file://{{config_root}}/dist/client/$1' --exclude '^file://.*/dist/client/(?:api|__sitedrift|cdn-cgi)/' dist/client"
+# The excluded paths have no file: the Worker routes (`runWorkerFirst` in
+# cloudflare.config.ts) and Cloudflare's own /cdn-cgi/.
+run = "lychee --offline --include-fragments --no-progress --index-files index.html --root-dir '{{config_root}}/{{vars.assets_dir}}' --remap '^https://jseverino\\.com/(.*)$ file://{{config_root}}/{{vars.assets_dir}}/$1' --exclude '^file://.*/workers/default/assets/(?:api|__sitedrift|cdn-cgi)/' {{vars.assets_dir}}"
 
 ["built:html"]
 description = "html-validate: every built page has a non-empty <title>, repeats no id, gives every <img> alt, and opens its headings at one h1 without skipping a level, and hides neither <html> nor <body> from assistive technology; and no literal `::name` directive reaches the page text"
 hide = true
 run = [
-  "html-validate --config tests/html-validate.json dist",
+  "html-validate --config tests/html-validate.json {{vars.assets_dir}}",
   "node tests/audits/check-html.ts",
 ]
 

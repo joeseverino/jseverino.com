@@ -134,7 +134,7 @@ D1 row.
 ## 6. D1 and CSP reporting checks
 
 After any change to [`cloudflare/d1.sql`](../cloudflare/d1.sql), apply the schema to the
-production D1 database, the one [`wrangler.jsonc`](../wrangler.jsonc) binds as `DB`.
+production D1 database, the one [`cloudflare.config.ts`](../cloudflare.config.ts) binds as `DB`.
 Every statement is `CREATE … IF NOT EXISTS`, so re-applying is safe:
 
 ```sh

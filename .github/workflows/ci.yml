@@ -62,14 +62,14 @@ jobs:
           retention-days: 1
           if-no-files-found: ignore
 
-      # The deploy workflow downloads this unchanged for production, and the preview
-      # workflow wraps it for a pull request. Hidden files hold .well-known/ and the
-      # asset ignore list.
+      # The Build Output `cf` deploys and the _headers template beside it. The deploy
+      # workflow downloads this unchanged for production, and the preview workflow wraps
+      # it for a pull request. Hidden files hold .well-known/.
       - name: Upload the build
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: site
-          path: dist/
+          path: .cloudflare/output/
           include-hidden-files: true
           retention-days: 7
           if-no-files-found: error
@@ -138,7 +138,7 @@ jobs:
     name: ${{ matrix.suite }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
-    # Node and npm alone: the suites run Playwright and wrangler from the lockfile.
+    # Node and npm alone: the suites run Playwright and the Worker runtime from the lockfile.
     env:
       MISE_ENABLE_TOOLS: node,npm
     strategy:

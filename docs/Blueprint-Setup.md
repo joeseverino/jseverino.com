@@ -27,11 +27,10 @@ carries the human copy (bio, skills, nav, social).
 ### Edge runtime
 The Worker's routes (contact form and CSP reporting) and its middleware import
 `site-config.ts` directly, so the domain is declared once.
-[`wrangler.jsonc`](../wrangler.jsonc) names the Worker (`name`) and the D1
-database (`database_name`), and cannot import. For a new instance, set `name`
-to `SITE.worker`, since the preview deploy refuses any other Worker name, and
-`database_name` to the new database, which `site contact` and `site csp` read
-from there.
+[`cloudflare.config.ts`](../cloudflare.config.ts) takes the Worker's name from
+`SITE.worker` and names the D1 database in the `DB` binding. For a new
+instance, set that name to the new database, which `site contact`,
+`site csp` and `mise run d1:schema` read from there.
 
 ### Signed / generated artifacts
 - [`public/.well-known/security.txt`](../public/.well-known/security.txt): all URLs,
@@ -56,7 +55,7 @@ from there.
   with `mise run cloudflare check` / `apply` ([docs/Cloudflare.md](./Cloudflare.md)).
 
 ### Cloudflare dashboard (not in the repo)
-- The D1 database `wrangler.jsonc` names and its schema, the
+- The D1 database `cloudflare.config.ts` names and its schema, the
   Turnstile widget and its two keys, the deploy credentials, the Worker's first
   deploy with its secret, the custom domain, and the preview Access application:
   [Standing up the Worker](./Cloudflare.md#standing-up-the-worker).

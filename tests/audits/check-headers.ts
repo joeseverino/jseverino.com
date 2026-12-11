@@ -1,6 +1,6 @@
 // The built _headers is complete: no placeholder left, no path listed twice, the policy on
-// every route and the contact page's own. Which paths start the Worker is wrangler.jsonc's
-// `run_worker_first`; the edge suite proves both under the local runtime.
+// every route and the contact page's own. Which paths start the Worker is cloudflare.config.ts's
+// `runWorkerFirst`; the edge suite proves both under the local runtime.
 
 import fs from 'node:fs';
 import path from 'node:path';

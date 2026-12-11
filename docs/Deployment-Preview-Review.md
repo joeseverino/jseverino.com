@@ -65,16 +65,15 @@ The build is the same for production and a preview. The `preview` workflow's
 `preview` job wraps it afterwards with `mise run preview:wrap`
 ([`bin/wrap-preview.ts`](../bin/wrap-preview.ts)), which:
 
-1. refuses `dist/server/wrangler.json` unless every key is one the Cloudflare
-   adapter writes, it names the `jseverino` Worker, and its script and assets
-   sit inside the build, since wrangler reads that file beside the Cloudflare
-   token;
-2. calls sitedrift's `installCloudflarePreview` on `dist/client/`, with the
+1. refuses the Build Output unless Cloudflare's own reader accepts it (no field
+   it does not know, no symlink) and it holds the one `jseverino` Worker and no
+   Container, since `cf` reads that tree beside the Cloudflare token;
+2. calls sitedrift's `installCloudflarePreview` on the build's assets, with the
    origin and owner from [`src/lib/site-config.ts`](../src/lib/site-config.ts),
    to install the DEV-versus-LIVE review shell and keep the original pages
    under `__sitedrift_source/`;
 3. runs [`bin/build-csp.ts`](../bin/build-csp.ts) again from
-   `dist/_headers.template`, so the policy hashes the viewer's inline tags,
+   `.cloudflare/output/_headers.template`, so the policy hashes the viewer's inline tags,
    which carry the same `__CSP_INLINE__` marker as the site's.
 
 The job then uploads and verifies the version
@@ -104,7 +103,7 @@ this route's guards:
 flowchart TB
     PR["Pull request: ci passes"] --> Art["The site artifact ci gated"]
     Art --> Wrap["mise run preview:wrap (sitedrift viewer, CSP filled again)"]
-    Wrap --> Up["wrangler versions upload, with the branch alias"]
+    Wrap --> Up["cf workers versions create, with the branch alias"]
     Up --> Verify["deploy-verify --origin --preview"]
     Verify ==> Shell["Review shell at / on the preview URL, behind Access"]
     Shell --> Dev["DEV: the branch preview"]

@@ -139,29 +139,31 @@ Encodes are cached in `ASTRO_CACHE_DIR`, under the shared cache root, so a build
 
 ## 11. Build output
 
-`mise run build` writes the static site to `dist/client/` and the Worker with its deploy config (`dist/server/wrangler.json`) to `dist/server/`; [`src/lib/build-output.ts`](../src/lib/build-output.ts) is the one place that names them. [`bin/build-static.ts`](../bin/build-static.ts) writes the content index, runs `astro build`, then fills the CSP. Production ships that build unchanged, and a preview wraps it afterwards (`mise run preview:wrap`, [Deployment Preview Review](./Deployment-Preview-Review.md)). `astro build` runs with `--silent`, so a passing build prints only the content index and CSP lines and a failing one still prints Astro's error; `--timings` keeps Astro's log, and `site --json` switches it to Astro's JSON logger ([Site CLI](./Site-CLI.md)).
+`mise run build` writes Cloudflare's Build Output under `.cloudflare/output/v1/`: the Worker's config and bundle, and the static site in its assets directory, which `astro preview` serves and `cf` deploys. [`src/lib/build-output.ts`](../src/lib/build-output.ts) is the one place that names the paths, through Cloudflare's own `@cloudflare/build-output-utils`. [`bin/build-static.ts`](../bin/build-static.ts) writes the content index, runs `astro build`, then fills the CSP. Production ships that build unchanged, and a preview wraps it afterwards (`mise run preview:wrap`, [Deployment Preview Review](./Deployment-Preview-Review.md)). `astro build` runs with `--silent`, so a passing build prints only the content index and CSP lines and a failing one still prints Astro's error; `--timings` keeps Astro's log, and `site --json` switches it to Astro's JSON logger ([Site CLI](./Site-CLI.md)).
 
 ```text
-dist/client/                     # the static site the assets layer serves
-├── _astro/                     # fingerprinted bundles, stylesheets, encoded images and the font
-├── _headers                    # response headers, the CSP written at build
-├── _redirects                  # redirects, copied from public/
-├── content-index.json          # writeup index for HQ, generated at build
-├── .well-known/
-│   ├── security.txt            # clear-signed RFC 9116 disclosure pointer
-│   └── openpgpkey/             # WKD public key for encrypted vulnerability reports
-├── assets/                     # stable-URL site assets (§12)
-├── schemas/                    # published JSON Schemas, each at its $id
-├── __sitedrift/                # preview only: viewer assets and configuration
-├── __sitedrift_source/         # preview only: preserved Astro HTML
-├── <route>/index.html          # one HTML file per route
-└── sitemap-index.xml           # @astrojs/sitemap output
+.cloudflare/output/v1/workers/default/
+├── worker.config.json          # the Worker's config, from cloudflare.config.ts
+├── bundle/                     # the Worker
+└── assets/                     # the static site the assets layer serves
+    ├── _astro/                     # fingerprinted bundles, stylesheets, encoded images and the font
+    ├── _headers                    # response headers, the CSP written at build
+    ├── _redirects                  # redirects, copied from public/
+    ├── content-index.json          # writeup index for HQ, generated at build
+    ├── .well-known/
+    │   ├── security.txt            # clear-signed RFC 9116 disclosure pointer
+    │   └── openpgpkey/             # WKD public key for encrypted vulnerability reports
+    ├── assets/                     # stable-URL site assets (§12)
+    ├── schemas/                    # published JSON Schemas, each at its $id
+    ├── __sitedrift/                # preview only: viewer assets and configuration
+    ├── __sitedrift_source/         # preview only: preserved Astro HTML
+    ├── <route>/index.html          # one HTML file per route
+    └── sitemap-index.xml           # @astrojs/sitemap output
 
-dist/server/                    # the Worker and its deploy config
-dist/_headers.template          # the unfilled _headers, for the preview wrap's second CSP run
+.cloudflare/output/_headers.template  # the unfilled _headers, for the preview wrap's second CSP run
 ```
 
-Astro names everything under `_astro/` by content hash, so those files are cached `immutable` for a year ([Cache behavior](#cache-behavior)). The Worker in `dist/server/` runs the contact endpoint, the CSP report endpoint, and the sitedrift proxy, which returns `404` on the production host and on any build without the preview's configuration, forwards only content-negotiation headers (never cookies or authorization) to LIVE, and gives what it proxies the static security headers.
+Astro names everything under `_astro/` by content hash, so those files are cached `immutable` for a year ([Cache behavior](#cache-behavior)). The Worker runs the contact endpoint, the CSP report endpoint, and the sitedrift proxy, which returns `404` on the production host and on any build without the preview's configuration, forwards only content-negotiation headers (never cookies or authorization) to LIVE, and gives what it proxies the static security headers.
 
 ### Resource hints
 
@@ -177,7 +179,7 @@ A page adds preconnect origins through `BaseLayout`'s `preconnect` prop (`src/pa
 
 ## 12. Asset organization
 
-`public/` is copied verbatim into `dist/client/`; Astro emits everything else under `_astro/` from component imports. The `public/assets/` buckets:
+`public/` is copied verbatim into the assets directory; Astro emits everything else under `_astro/` from component imports. The `public/assets/` buckets:
 
 | Subdirectory | Holds | Modified by |
 |---|---|---|
@@ -209,7 +211,7 @@ The zone's `browser_cache_ttl` is `0`, so these headers decide browser TTLs ([Cl
 
 ## 13. Runtime configuration
 
-The Worker's shape is declared in [`wrangler.jsonc`](../wrangler.jsonc): the assets binding, which paths start the Worker, 404 and trailing-slash handling, the compatibility date, and the D1 binding ([Cloudflare, Worker configuration](./Cloudflare.md#worker-configuration)). Zone and account settings are [`cloudflare/zone.json`](../cloudflare/zone.json), checked with `mise run cloudflare check`.
+The Worker's shape is declared in [`cloudflare.config.ts`](../cloudflare.config.ts): the assets binding, which paths start the Worker, 404 and trailing-slash handling, the compatibility date, and the D1 binding ([Cloudflare, Worker configuration](./Cloudflare.md#worker-configuration)). Zone and account settings are [`cloudflare/zone.json`](../cloudflare/zone.json), checked with `mise run cloudflare check`.
 
 `astro dev` runs the API routes in the Workers runtime too. To see the build as production serves it, run `mise run build`, then `mise run preview`: `astro preview` serves it in the local Workers runtime (workerd) with the assets layer's `_headers`, redirects and 404 page, and the API routes active. `mise run browser:edge` runs the edge suite (`tests/edge/`) against that same runtime.
 

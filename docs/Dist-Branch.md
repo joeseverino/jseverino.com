@@ -12,7 +12,7 @@ commit carries as its proof and how to verify a deploy against its attestation.
 
 After a production deploy and its attestation, the
 [`deploy`](../.github/workflows/deploy.yml) workflow's `dist` job checks the
-attested archive of `dist/client/` (the bytes the Worker serves) against the
+attested archive of the build's static assets (the bytes the Worker serves) against the
 digest the `attest` job signed, unpacks it, and publishes it; nothing is
 rebuilt. [`bin/publish-dist.ts`](../bin/publish-dist.ts) builds a git tree from
 that directory with a temporary index, adds the branch's README to that index

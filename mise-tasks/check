@@ -3,7 +3,7 @@
 #MISE timeout="30m"
 
 # Each phase reports every failure it finds. The built:* gates run only on a
-# build that succeeded, never on a stale or partial dist/. With
+# build that succeeded, never on a stale or partial one. With
 # GATE_REPORT_DIR set (CI's build job), each phase writes mise's JSON report
 # of its tasks there; a report covers only its own run, so the aggregates
 # write theirs.

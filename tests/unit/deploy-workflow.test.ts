@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
 import { test } from 'node:test';
 import { load } from 'js-yaml';
+import { buildOutDir, buildOutputDir, headersTemplate } from '../../src/lib/build-output.ts';
 import { readJson } from '../../src/lib/json.ts';
 import { DEPLOY_CHECK, DIST_BRANCH } from '../../src/lib/site-config.ts';
 import { fromRoot } from '../../src/lib/site-root.ts';
@@ -99,4 +101,20 @@ test('no job holds both a secret and a write to the repository or an attestation
       for (const scope of writes) assert.notEqual(job.permissions?.[scope], 'write', `${file}: job ${id} holds ${scope}: write`);
     }
   }
+});
+
+// A workflow or a gate command line cannot import src/lib/build-output.ts, so each path it writes
+// out is held to the one that file derives from Cloudflare's Build Output layout.
+test('the workflows and the gates name the build where src/lib/build-output.ts puts it', () => {
+  const steps = (file: string) => Object.values(yaml<Workflow>(`.github/workflows/${file}`).jobs).flatMap((job) => job.steps ?? []);
+  const artifact = (file: string, action: string) =>
+    steps(file)
+      .filter((step) => step.uses?.startsWith(`actions/${action}-artifact@`) && step.with?.name === 'site')
+      .map((step) => step.with?.path);
+  assert.deepEqual(artifact('ci.yml', 'upload'), [`${buildOutputDir}/`]);
+  assert.deepEqual([...artifact('deploy.yml', 'download'), ...artifact('preview.yml', 'download')], [buildOutputDir, buildOutputDir, buildOutputDir]);
+  assert.equal(yaml<Workflow>('.github/workflows/deploy.yml').jobs.attest?.env?.ASSETS, buildOutDir);
+  assert.ok(steps('preview.yml').some((step) => step.run === `cp ${headersTemplate} public/_headers`));
+  const assetsDir = execFileSync('mise', ['config', 'get', '-f', fromRoot('mise.toml'), 'vars.assets_dir'], { encoding: 'utf8' }).trim();
+  assert.equal(assetsDir, buildOutDir);
 });
