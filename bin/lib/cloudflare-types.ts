@@ -74,6 +74,7 @@ export interface DesiredState {
   firewall: FirewallRuleSpec[];
   rateLimit: RateLimitSpec;
   botManagement: BotManagement;
+  pageShield: { enabled: boolean };
   preview: { accessPolicy: 'service-auth-only' };
   schemaValidation: SchemaValidationSpec;
   turnstile: { domains: string[] };
@@ -171,6 +172,7 @@ export interface LiveState {
   firewall: Ruleset | null;
   ratelimit: Ruleset | null;
   botManagement: Record<string, unknown> | null;
+  pageShield: Record<string, unknown> | null;
   accessApps: AccessApp[];
   schemas: ApiSchema[];
   validationSettings: ValidationSettings | null;

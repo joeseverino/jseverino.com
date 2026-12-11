@@ -5,7 +5,20 @@
   "description": "The zone and account posture bin/cloudflare.ts checks and applies. No account or zone IDs: both resolve at runtime from the zone name. See docs/Cloudflare.md.",
   "type": "object",
   "additionalProperties": false,
-  "required": ["zone", "owner", "settings", "hsts", "dnssec", "botManagement", "firewall", "rateLimit", "preview", "schemaValidation", "turnstile"],
+  "required": [
+    "zone",
+    "owner",
+    "settings",
+    "hsts",
+    "dnssec",
+    "botManagement",
+    "pageShield",
+    "firewall",
+    "rateLimit",
+    "preview",
+    "schemaValidation",
+    "turnstile"
+  ],
   "properties": {
     "$schema": { "type": "string" },
     "zone": { "description": "Zone name; the zone and its account are looked up by it.", "type": "string", "pattern": "^[a-z0-9.-]+\\.[a-z]+$" },
@@ -79,6 +92,18 @@
         "ai_training": { "description": "AI crawlers that collect content to train models.", "type": "string", "minLength": 1 },
         "ai_search": { "description": "AI crawlers that index content for search.", "type": "string", "minLength": 1 },
         "ai_user": { "description": "AI agents fetching a page for a person's request.", "type": "string", "minLength": 1 }
+      }
+    },
+    "pageShield": {
+      "description": "Client-Side Security (PUT /zones/:zone/page_shield).",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["enabled"],
+      "properties": {
+        "enabled": {
+          "description": "Off: its script monitor adds a report-only CSP to a sample of HTML responses that every script, the site's own included, violates, which Lighthouse scores as a DevTools issue. The site's enforced policy and its own reports already name any script it does not allow.",
+          "type": "boolean"
+        }
       }
     },
     "firewall": {

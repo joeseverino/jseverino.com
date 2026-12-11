@@ -302,7 +302,9 @@ The zone and account settings are code: [`cloudflare/zone.json`](../cloudflare/z
 declares them, and `mise run cloudflare check` exits non-zero while the live
 state differs. It declares TLS 1.3 as the minimum with 0-RTT off, the WAF rules
 and rate limit in front of `/api/*`, API Shield on the contact endpoint, and
-bot management with JavaScript Detections off. Every feature that would rewrite
+bot management with JavaScript Detections off, and Client-Side Security off,
+since its sampled report-only policy flags the site's own scripts and the
+enforced policy already reports any script it does not allow. Every feature that would rewrite
 HTML stays off, since it would add markup the build-time hashes do not cover,
 and the Worker's workers.dev preview URLs, which sit outside the zone, admit
 only service tokens. [Cloudflare](./Cloudflare.md) owns each of these: the

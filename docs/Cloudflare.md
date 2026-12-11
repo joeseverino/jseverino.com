@@ -16,7 +16,7 @@ applies the difference.
 | Which requests start the Worker, 404 and trailing-slash handling, D1 binding, compatibility date | [`wrangler.jsonc`](../wrangler.jsonc) | every deploy |
 | Contact form, CSP reports | [`src/pages/api/`](../src/pages/api/), handlers in [`src/lib/api/`](../src/lib/api/) | every deploy |
 | Preview proxy | [`src/integrations/sitedrift-route.ts`](../src/integrations/sitedrift-route.ts) | every deploy |
-| Zone settings, HSTS, DNSSEC, bot management, WAF custom rules, rate limit | [`cloudflare/zone.json`](../cloudflare/zone.json) | `mise run cloudflare apply` |
+| Zone settings, HSTS, DNSSEC, bot management, client-side security, WAF custom rules, rate limit | [`cloudflare/zone.json`](../cloudflare/zone.json) | `mise run cloudflare apply` |
 | API Shield, Turnstile hostnames | [`cloudflare/zone.json`](../cloudflare/zone.json) | `mise run cloudflare apply` |
 | Preview Access application and its Service Auth policies | dashboard (checked by `cloudflare check`, never applied) | [Preview access](#preview-access) |
 | The D1 database, the Turnstile widget, the Worker's secret and custom domain, Web Analytics | dashboard or wrangler | by hand ([Standing up the Worker](#standing-up-the-worker)) |
@@ -162,6 +162,20 @@ the Security → Bots page. The endpoint accepts only a PUT and resets every fie
 the PUT leaves out. Apply therefore sends the declared fields over the live
 values of `ai_bots_protection`, `content_bots_protection`, and
 `crawler_protection`, so dashboard changes to those three survive an apply.
+
+## Client-side security
+
+`pageShield` in `zone.json` declares the zone's Client-Side Security (Page
+Shield) settings, with `enabled` `false`. Its script monitor adds a
+`Content-Security-Policy-Report-Only` header to a sample of HTML responses,
+with `script-src 'unsafe-inline' 'unsafe-eval'` and `connect-src 'none'`, and
+Cloudflare cannot drop that header while monitoring is on. Every script the
+page loads violates it, the site's own `/_astro/` modules included, and each
+violation is a DevTools issue that costs the sampled page its Lighthouse
+best-practices points. The site's enforced policy already blocks and reports
+any script it does not allow ([Violation reports](./Security.md#violation-reports)).
+The endpoint is `PUT /zones/:zone/page_shield`, which the Zone Settings
+permission covers.
 
 ## Turnstile
 
