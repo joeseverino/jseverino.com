@@ -1,13 +1,18 @@
 // The Worker program: the on-demand routes and everything they import, under the Workers
-// runtime types `wrangler types` generates from wrangler.jsonc, with neither DOM nor Node globals.
+// runtime types the adapter's Vite plugin generates from cloudflare.config.ts on every `astro sync`,
+// with neither DOM nor Node globals.
 // Each route hands a generated binding to a handler typed by the subset it calls (lib/api/d1.ts),
 // so the subset cannot drift from the real binding.
 {
   "extends": "../tsconfig.json",
   "compilerOptions": {
+    // Vite bundles the Worker, so its program resolves as a bundler does, which is also how the
+    // generated types import cloudflare.config (with no extension).
+    "module": "preserve",
+    "moduleResolution": "bundler",
     "lib": ["ES2025"],
     "types": []
   },
-  "include": ["../.astro/types.d.ts", "generated/worker-configuration.d.ts", "pages/api", "integrations/sitedrift-route.ts", "middleware.ts"],
+  "include": ["../.astro/types.d.ts", "../.cloudflare/types/index.d.ts", "pages/api", "integrations/sitedrift-route.ts", "middleware.ts"],
   "exclude": []
 }

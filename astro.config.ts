@@ -5,7 +5,6 @@ import sitemap from '@astrojs/sitemap';
 import { defineConfig } from 'astro/config';
 import { contentOverlay } from './src/integrations/content-overlay.ts';
 import { sitedriftPreview } from './src/integrations/sitedrift-preview.ts';
-import { astroOutDir } from './src/lib/build-output.ts';
 import { processorOptions } from './src/lib/markdown/index.ts';
 import { SITE_ORIGIN as origin, writeupUrl } from './src/lib/site-config.ts';
 import { sitemapLastmods } from './src/lib/sitemap.ts';
@@ -41,7 +40,6 @@ export default defineConfig({
   }),
   // Nothing uses sessions, so the adapter provisions no KV namespace for them.
   session: false,
-  outDir: `./${astroOutDir}`,
   // Encoded images are cached by source and options, so one cache serves every
   // checkout and worktree; mise's [env] sets it under the repository's cache root.
   ...(process.env.ASTRO_CACHE_DIR && { cacheDir: process.env.ASTRO_CACHE_DIR }),

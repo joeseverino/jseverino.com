@@ -182,7 +182,7 @@ Build what the browser suites serve: the deploy build, with Turnstile's test sit
 
 - **Usage:** `built`
 
-Run every gate on the build in dist/client/, collect-all (CI job build, last phase)
+Run every gate on the build in .cloudflare/output/, collect-all (CI job build, last phase)
 
 ## `check`
 
@@ -207,7 +207,7 @@ Run every gate the pipeline runs: check, then the browser suites
 
 - **Usage:** `clean:generated`
 
-Remove build output (`dist/`), `.astro/` and the Vite cache; shared caches and synced content stay
+Remove build output (`.cloudflare/output/`, `dist/`), the generated types, `.astro/` and the Vite cache; shared caches, synced content and local D1 data stay
 
 ## `cloudflare`
 
@@ -234,8 +234,6 @@ Apply `cloudflare/d1.sql` to the D1 database bound as `DB`: `local` (the one `mi
 Verify remote CI and the live production deploy, after the merge deploys, from a residential IP
 
 ## `dev`
-
-- Depends: sync:worker-types
 
 - **Usage:** `dev`
 
@@ -397,10 +395,4 @@ Regenerate the typed projections of the content contract
 - **Usage:** `sync:tokens`
 
 Pull design and brand tokens from `severino-brand` into the repo
-
-## `sync:worker-types`
-
-- **Usage:** `sync:worker-types`
-
-Write the Worker's `Env` and runtime types from wrangler.jsonc into src/generated/worker-configuration.d.ts
 <!-- /mise-tasks -->

@@ -10,7 +10,7 @@ which `mise tasks --hidden` lists.
 
 | Layer | Runs against | Gates |
 | :--- | :--- | :--- |
-| [`tests/audits/`](./audits/) | the source tree, or the build in `dist/client/` | `checks:*` before the build, `built:*` on it |
+| [`tests/audits/`](./audits/) | the source tree, or the build in `.cloudflare/output/` | `checks:*` before the build, `built:*` on it |
 | [`tests/unit/`](./unit/) | the code itself, with no build or browser | `checks:unit` |
 | [`tests/playwright/`](./playwright/) | the build served by `astro preview`, in a browser | `browser:e2e`, and `browser:visual` for the fixture build |
 | [`tests/edge/`](./edge/) | the build served through the local Workers runtime, by request | `browser:edge` |

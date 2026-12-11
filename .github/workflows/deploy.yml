@@ -110,7 +110,7 @@ jobs:
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: site
-          path: dist
+          path: .cloudflare/output
           run-id: ${{ github.event.workflow_run.id }}
           github-token: ${{ github.token }}
 
@@ -118,11 +118,12 @@ jobs:
         id: upload
         run: |
           set -euo pipefail
-          wrangler versions upload --config dist/server/wrangler.json --tag "${SHA:0:12}" --message "$SHA"
+          cf workers versions create --prebuilt --tag "${SHA:0:12}" --message "$SHA"
           jq -r 'select(.type == "version-upload") | "version=\(.version_id)", "url=\(.preview_url // error("no preview URL; are preview URLs on?"))"' \
             "$WRANGLER_OUTPUT_FILE_PATH" >> "$GITHUB_OUTPUT"
         env:
-          WRANGLER_OUTPUT_FILE_PATH: ${{ runner.temp }}/wrangler.ndjson
+          # cf writes its version-upload record to the file Wrangler's variable names.
+          WRANGLER_OUTPUT_FILE_PATH: ${{ runner.temp }}/cf.ndjson
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
 
@@ -144,16 +145,19 @@ jobs:
           CF_ACCESS_CLIENT_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
 
       - name: Deploy the version
-        run: wrangler versions deploy "$VERSION@100%" --yes --config dist/server/wrangler.json --message "$SHA"
+        run: |
+          set -euo pipefail
+          cf workers deployments create --body "$(jq -cn --arg version "$VERSION" --arg message "$SHA" \
+            '{strategy: "percentage", versions: [{version_id: $version, percentage: 100}], annotations: {"workers/message": $message}}')"
         env:
           VERSION: ${{ steps.upload.outputs.version }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
 
-      # Versions carry no triggers, so this applies the config's workers_dev and preview_urls.
-      # The config declares no routes or crons, which leaves the custom domain as it is.
+      # Versions carry no triggers, so this applies the config's workersDev and previewUrls.
+      # The config declares no routes, domains or crons, which leaves the custom domain as it is.
       - name: Apply the triggers
-        run: wrangler triggers deploy --config dist/server/wrangler.json
+        run: cf workers triggers deploy --prebuilt
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
@@ -185,6 +189,8 @@ jobs:
     env:
       SHA: ${{ github.event.workflow_run.head_sha }}
       TARBALL: jseverino.com-${{ github.event.workflow_run.head_sha }}.tar.gz
+      # The served tree inside the Build Output (src/lib/build-output.ts).
+      ASSETS: .cloudflare/output/v1/workers/default/assets
       SBOM: jseverino.com-${{ github.event.workflow_run.head_sha }}.cdx.json
     # What the dist commit names as its proof.
     outputs:
@@ -206,7 +212,7 @@ jobs:
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: site
-          path: dist
+          path: .cloudflare/output
           run-id: ${{ github.event.workflow_run.id }}
           github-token: ${{ github.token }}
 
@@ -215,7 +221,7 @@ jobs:
         run: |
           set -euo pipefail
           tar --sort=name --owner=0 --group=0 --numeric-owner --mtime="@$(git log -1 --format=%ct)" \
-            -czf "$TARBALL" -C dist/client .
+            -czf "$TARBALL" -C "$ASSETS" .
           npm sbom --sbom-format=cyclonedx --package-lock-only > "$SBOM"
           echo "digest=$(sha256sum "$TARBALL" | cut -d ' ' -f 1)" >> "$GITHUB_OUTPUT"
 

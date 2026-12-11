@@ -6,7 +6,7 @@
 #
 # A gate is a task named <job>:<gate>, declared in its job's file under
 # mise-tasks/ (mise-tasks/checks.toml for checks:*). checks:* run before a
-# build, built:* against the build in dist/client/, browser:* in a browser.
+# build, built:* against the build in .cloudflare/output/, browser:* in a browser.
 # Each aggregate runs its job by glob (`mise run -c 'checks:*'`), so a gate
 # added there runs locally and in CI with no second list to edit. Every gate is
 # `hide = true`: the glob and `mise run <gate>` still reach it. `-c` keeps going
@@ -19,7 +19,7 @@
 
 # The mise these tasks run on: the floor for every machine and the release CI
 # installs (.github/actions/setup). Renovate moves it after its release-age hold.
-min_version = "2026.12.4"
+min_version = "2026.12.6"
 
 [settings]
 # [deps.npm] needs it.
@@ -53,9 +53,12 @@ ASTRO_TELEMETRY_DISABLED = "1"
 # content sync's image masters under it, and Astro's encoded images in astro/.
 SITE_CACHE_DIR = "{{ xdg_cache_home }}/jseverino.com"
 ASTRO_CACHE_DIR = "{{ env.SITE_CACHE_DIR }}/astro"
-WRANGLER_SEND_METRICS = "false"
+CF_SEND_TELEMETRY = "false"
 
 [vars]
+# The static assets of the build, as src/lib/build-output.ts derives them, for the
+# gates that name the directory on a command line.
+assets_dir = ".cloudflare/output/v1/workers/default/assets"
 # The engineering docs the docs gates read, as git pathspecs, so a gate reads
 # only tracked files and never a local or untracked copy.
 docs = "README.md AGENTS.md .github/SECURITY.md .github/CONTRIBUTING.md 'docs/*.md' ':(glob)tests/*.md'"
@@ -146,10 +149,10 @@ timeout = "10m"
 run = "node bin/build-static.ts"
 
 [tasks.built]
-description = "Run every gate on the build in dist/client/, collect-all (CI job build, last phase)"
+description = "Run every gate on the build in .cloudflare/output/, collect-all (CI job build, last phase)"
 run = "mise run -c ${GATE_REPORT_DIR:+\"--report-file=$GATE_REPORT_DIR/built.json\"} 'built:*'"
 
-# The suites that serve dist/ depend on this, so whatever starts one serves a
+# The suites that serve the build depend on this, so whatever starts one serves a
 # build of the tree it runs in. browser:visual builds its own fixture with the
 # same key.
 [tasks."build:browser"]
@@ -205,7 +208,6 @@ run = "node bin/site.ts"
 
 [tasks.dev]
 description = "Start the local dev server"
-depends = ["sync:worker-types"]
 raw_args = true
 interactive = true
 run = "astro dev"
@@ -228,13 +230,6 @@ run = "node bin/sync-content-contract.ts"
 description = "Regenerate the contact OpenAPI from its request contract"
 raw_args = true
 run = "node bin/sync-contact-openapi.ts"
-
-# Gitignored, so every task that type-checks or resolves `Env` depends on this
-# one. Warnings and errors only, so a gate run does not print the Env.
-[tasks."sync:worker-types"]
-description = "Write the Worker's `Env` and runtime types from wrangler.jsonc into src/generated/worker-configuration.d.ts"
-env = { WRANGLER_LOG = "warn" }
-run = "wrangler types src/generated/worker-configuration.d.ts"
 
 [tasks."sync:tokens"]
 description = "Pull design and brand tokens from `severino-brand` into the repo"
@@ -289,18 +284,15 @@ raw_args = true
 timeout = "30m"
 run = "node bin/dev-look.ts"
 
-# Through the binding, so the database name stays in wrangler.jsonc alone.
-# Every statement in d1.sql is IF NOT EXISTS, so a re-run adds only what is
-# new. interactive: wrangler asks before it runs a file against production.
+# Every statement in d1.sql is IF NOT EXISTS, so a re-run adds only what is new.
 [tasks."d1:schema"]
 description = "Apply `cloudflare/d1.sql` to the D1 database bound as `DB`: `local` (the one `mise run preview` serves) or `remote` (production)"
-interactive = true
 usage = '''
 arg "<database>" help="The local database or production" {
   choices "local" "remote"
 }
 '''
-run = "wrangler d1 execute DB --$usage_database --file=cloudflare/d1.sql"
+run = "node bin/d1-schema.ts $usage_database"
 
 [tasks.lighthouse]
 description = "Run Lighthouse against the live site with the URLs and floors in `tests/lighthouse.json` (needs Chrome; CI runs it weekly)"
@@ -338,8 +330,8 @@ interactive = true
 run = "node bin/sign-security.ts"
 
 [tasks."clean:generated"]
-description = "Remove build output (`dist/`), `.astro/` and the Vite cache; shared caches and synced content stay"
-run = "rm -rf dist .astro node_modules/.vite"
+description = "Remove build output (`.cloudflare/output/`, `dist/`), the generated types, `.astro/` and the Vite cache; shared caches, synced content and local D1 data stay"
+run = "rm -rf .cloudflare/output .cloudflare/types dist .astro node_modules/.vite"
 
 [tasks."setup:browsers"]
 description = "Install the named Playwright browsers and their system packages"
