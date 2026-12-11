@@ -78,6 +78,7 @@ override in `package.json`.
 | :--- | :--- | :--- |
 | `typescript` | `typescript` is the alias `npm:@typescript/typescript6` and `@typescript/native` is `npm:typescript@7`: `tsc` is TypeScript 7, and `@astrojs/check`, which declares `typescript ^5.0.0 \|\| ^6.0.0` and loads the compiler API 7.0 does not ship, imports 6. | `@astrojs/check` supports TypeScript 7, or TypeScript 7.1 ships its compiler API. |
 | `wrangler`, `miniflare` | `@cloudflare/vite-plugin`, which the adapter builds and runs dev through, pins both exactly, behind wrangler's releases. `overrides` gives it `$wrangler`, the root pin, and that wrangler's `miniflare`, which Renovate moves in the same pull request. | `@cloudflare/vite-plugin` pins the root `wrangler` or a newer one. |
+| `sharp` | `miniflare` pins `sharp` exactly, behind the root release. `overrides` gives it `$sharp`, the root pin, so one copy installs. | `miniflare` pins the root `sharp` or a newer one. |
 
 ## One copy of each toolchain package
 

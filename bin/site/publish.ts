@@ -62,7 +62,7 @@ async function syncInWorktree({ worktree, scratch }: StageContext): Promise<Sync
   return readJson<SyncReport>(reportFile);
 }
 
-export type GateContext = Pick<StageContext, 'root' | 'worktree' | 'out'> & { full: boolean };
+type GateContext = Pick<StageContext, 'root' | 'worktree' | 'out'> & { full: boolean };
 
 // CI runs the full build and browser suites on the PR, so locally the static gates are enough;
 // --full also builds and runs the gates on the build (`mise run check`).
