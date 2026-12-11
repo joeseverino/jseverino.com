@@ -1,5 +1,12 @@
 {
   "$schema": "../node_modules/html-validate/schema/config.json",
+  "elements": [
+    "html5",
+    {
+      "meta": { "attributes": { "media": {}, "property": {} } },
+      "svg": { "attributes": { "viewbox": {} } }
+    }
+  ],
   "rules": {
     "no-dup-id": "error",
     "wcag/h37": "error",
@@ -7,6 +14,9 @@
     "empty-title": "error",
     "element-required-content": "error",
     "aria-hidden-html": "error",
-    "aria-hidden-body": "error"
+    "aria-hidden-body": "error",
+    "aria-allowed-attr": "error",
+    "no-deprecated-aria-attr": "error",
+    "no-unknown-attributes": "error"
   }
 }
