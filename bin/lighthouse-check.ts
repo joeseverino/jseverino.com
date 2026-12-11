@@ -5,6 +5,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { chromium } from '@playwright/test';
+import type { Artifacts, Result } from 'lighthouse';
 import { readJson } from '../src/lib/json.ts';
 import { fromCheckoutCache, siteRoot as root } from '../src/lib/site-root.ts';
 import { cli, exitWith } from './lib/args.ts';
@@ -52,10 +53,15 @@ interface PageResult {
   version?: string;
 }
 
-// One Lighthouse run, its reports written beside its log; the log's text, and the report
-// when the run produced one.
-function audit(url: string, formFactor: FormFactor, { chromeFlags, chromePath, outDir, stamp }: AuditSetup): { log: string; reportFile?: string } {
+// One Lighthouse run, its reports written beside its log and the artifacts it gathered kept
+// in artifactsDir (-G/-A); the log's text, and the report when the run produced one.
+function audit(
+  url: string,
+  formFactor: FormFactor,
+  { chromeFlags, chromePath, outDir, stamp }: AuditSetup,
+): { log: string; artifactsDir: string; reportFile?: string } {
   const base = path.join(outDir, `${formFactor}-${pageKey(url)}-${stamp}`);
+  const artifactsDir = `${base}.artifacts`;
   // `lighthouse` resolves from node_modules/.bin, which mise puts on PATH.
   const result = spawnResult(
     'lighthouse',
@@ -68,25 +74,42 @@ function audit(url: string, formFactor: FormFactor, { chromeFlags, chromePath, o
       `--chrome-flags=${chromeFlags}`,
       '--quiet',
       '--no-enable-error-reporting',
+      `--gather-mode=${artifactsDir}`,
+      `--audit-mode=${artifactsDir}`,
     ],
     { cwd: root, env: { CHROME_PATH: chromePath }, timeout: 180_000 },
   );
   const log = [result.error?.message, result.stdout, result.stderr].filter(Boolean).join('\n');
   fs.writeFileSync(`${base}.log`, log);
   const reportFile = `${base}.report.json`;
-  return result.code === 0 && fs.existsSync(reportFile) ? { log, reportFile } : { log };
+  return result.code === 0 && fs.existsSync(reportFile) ? { log, artifactsDir, reportFile } : { log, artifactsDir };
 }
 
-const missed = (scores: Record<string, Score>, minScores: Record<string, number>): string[] =>
-  Object.entries(minScores).flatMap(([category, minScore]) => {
-    const score = scores[category] ?? 0;
-    return score < minScore ? [`${category} ${percent(score)} below ${percent(minScore)}`] : [];
+// Each weighted audit that cost a missed category points, by id, title and value, then each of
+// its items. The report keeps only URLs for inspector-issues, so those items are the CDP issues
+// whole, from the gathered artifact.
+function causes(report: Result, categories: string[], artifactsDir: string): string[] {
+  const ids = new Set(categories.flatMap((name) => report.categories[name]?.auditRefs.filter((ref) => ref.weight > 0).map((ref) => ref.id) ?? []));
+  return [...ids].flatMap((id) => {
+    const audit = report.audits[id];
+    if (!audit || audit.score === null || audit.score >= 1) return [];
+    const items: unknown[] =
+      id === 'inspector-issues'
+        ? Object.entries(readJson<Pick<Artifacts, 'InspectorIssues'>>(path.join(artifactsDir, 'artifacts.json')).InspectorIssues).flatMap(([type, issues]) =>
+            issues.map((issue) => ({ type, ...issue })),
+          )
+        : audit.details && 'items' in audit.details
+          ? audit.details.items
+          : [];
+    return [`${id}: ${audit.title}${audit.displayValue ? ` (${audit.displayValue})` : ''}`, ...items.map((item) => `  ${JSON.stringify(item)}`)];
   });
+}
 
-// Audits one page on one form factor and reports it to the log and the annotations.
+// Audits one page on one form factor and reports it, with the cause of each miss, to the log
+// and the annotations.
 function auditPage(url: string, formFactor: FormFactor, setup: AuditSetup, minScores: Record<string, number>): PageResult {
   const label = `${formFactor} ${pageKey(url)}`;
-  const { log, reportFile } = audit(url, formFactor, setup);
+  const { log, artifactsDir, reportFile } = audit(url, formFactor, setup);
   if (!reportFile) {
     const reason = firstFailureLine(log);
     status(label, `FAILED: ${reason}`);
@@ -94,17 +117,23 @@ function auditPage(url: string, formFactor: FormFactor, setup: AuditSetup, minSc
     return { row: [url, formFactor, '-', '-', '-', '-', '**FAIL**', reason], misses: [] };
   }
 
-  const report = readJson<{
-    lighthouseVersion: string;
-    categories: Record<string, { score: Score } | undefined>;
-  }>(reportFile);
+  const report = readJson<Result>(reportFile);
   const scores: Record<string, Score> = Object.fromEntries(COLUMNS.map((name) => [name, report.categories[name]?.score ?? null]));
-  const misses = missed(scores, minScores);
-  for (const text of misses) annotate('error', 'lighthouse', `${url} (${formFactor}): ${text}`);
+  const below = Object.entries(minScores).filter(([category, minScore]) => (scores[category] ?? 0) < minScore);
+  const misses = below.map(([category, minScore]) => `${category} ${percent(scores[category] ?? 0)} below ${percent(minScore)}`);
+  const why = causes(
+    report,
+    below.map(([category]) => category),
+    artifactsDir,
+  );
+  // The artifacts, a trace among them, are kept only where they explain a miss.
+  if (why.length === 0) fs.rmSync(artifactsDir, { recursive: true, force: true });
+  for (const text of misses) annotate('error', 'lighthouse', [`${url} (${formFactor}): ${text}`, ...why].join('\n'));
 
   const percents = COLUMNS.map((name) => percent(scores[name]));
   const problems = misses.join('; ');
   status(label, `${percents.join(' / ')}${problems ? ` (${problems})` : ''}`);
+  for (const line of why) console.log(`  ${line}`);
   return {
     row: [url, formFactor, ...percents, problems ? '**FAIL**' : 'pass', problems || 'at or above every floor'],
     misses,

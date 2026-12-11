@@ -100,7 +100,12 @@ lockfile's Lighthouse (the generation PageSpeed Insights scores with), auditing
 each URL in `tests/lighthouse.json` on each form factor it lists against that
 form factor's floor per category. Prints a score line per page and form
 factor, writes the table to the job summary in CI, and exits non-zero on an
-audit execution failure or any score below its floor. Uses the lockfile's
+audit execution failure or any score below its floor. Under a miss it prints
+each weighted audit that cost the category points, with that audit's items;
+`inspector-issues` items are the full DevTools issues (a CSP issue's directive,
+violation type, blocked URL, source location and report-only flag), read from
+the artifacts Lighthouse saves (`--gather-mode`/`--audit-mode`) beside the
+report and kept only for a page that missed. Uses the lockfile's
 Playwright Chromium (`mise exec -- playwright install chromium`), with
 `CHROME_PATH` available for an explicit browser override. CI installs Chromium
 and its system packages with `mise run setup:browsers chromium` before the
