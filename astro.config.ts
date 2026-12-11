@@ -6,7 +6,6 @@ import { defineConfig } from 'astro/config';
 import { contentOverlay } from './src/integrations/content-overlay.ts';
 import { sitedriftPreview } from './src/integrations/sitedrift-preview.ts';
 import { astroOutDir } from './src/lib/build-output.ts';
-import { IMAGE_WIDTHS } from './src/lib/images.ts';
 import { processorOptions } from './src/lib/markdown/index.ts';
 import { SITE_ORIGIN as origin, writeupUrl } from './src/lib/site-config.ts';
 import { sitemapLastmods } from './src/lib/sitemap.ts';
@@ -59,7 +58,6 @@ export default defineConfig({
     processor: satteri(processorOptions),
   },
   image: {
-    breakpoints: IMAGE_WIDTHS,
     service: {
       entrypoint: 'astro/assets/services/sharp',
       config: {
