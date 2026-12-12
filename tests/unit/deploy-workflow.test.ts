@@ -4,8 +4,7 @@ import fs from 'node:fs';
 import { test } from 'node:test';
 import { load } from 'js-yaml';
 import { buildOutDir, buildOutputDir, headersTemplate } from '../../src/lib/build-output.ts';
-import { readJson } from '../../src/lib/json.ts';
-import { DEPLOY_CHECK, DIST_BRANCH } from '../../src/lib/site-config.ts';
+import { DEPLOY_CHECK } from '../../src/lib/site-config.ts';
 import { fromRoot } from '../../src/lib/site-root.ts';
 
 interface Step {
@@ -31,28 +30,10 @@ interface Workflow {
 const yaml = <T>(file: string): T => load(fs.readFileSync(fromRoot(file), 'utf8')) as T;
 const workflows = fs.readdirSync(fromRoot('.github/workflows')).map((file) => ({ file, workflow: yaml<Workflow>(`.github/workflows/${file}`) }));
 
-// The deploy workflows open the check-run and push dist with the same Actions token, so main
-// requires the check from the one app the dist ruleset lets through.
-test('the deploy check-run the workflow writes is the one main requires, from the app that moves dist', () => {
+// deploy-verify and `site land` wait on main's commit for the check-run the deploy opens.
+test('the deploy check-run the workflow opens is the one main is waited on for', () => {
   const action = yaml<{ runs: { steps: Step[] } }>('.github/actions/deploy-check/action.yml');
-  const open = action.runs.steps.find((step) => step.id === 'open');
-  assert.equal(open?.env?.NAME, DEPLOY_CHECK);
-
-  const repo = readJson<{
-    rulesets: {
-      bypass_actors: { actor_id: number; actor_type: string }[];
-      conditions: { ref_name: { include: string[] } };
-      rules: { type: string; parameters?: { required_status_checks?: { context: string; integration_id?: number }[] } }[];
-    }[];
-  }>(fromRoot('.github/repo.json'));
-  const dist = repo.rulesets.find((ruleset) => ruleset.conditions.ref_name.include.includes(`refs/heads/${DIST_BRANCH}`));
-  const apps = dist?.bypass_actors.filter((actor) => actor.actor_type === 'Integration').map((actor) => actor.actor_id) ?? [];
-  assert.equal(apps.length, 1, 'the dist ruleset lets exactly one app through');
-  const required = repo.rulesets.flatMap((ruleset) => ruleset.rules).flatMap((rule) => rule.parameters?.required_status_checks ?? []);
-  assert.deepEqual(
-    required.find((check) => check.context === DEPLOY_CHECK),
-    { context: DEPLOY_CHECK, integration_id: apps[0] },
-  );
+  assert.equal(action.runs.steps.find((step) => step.id === 'open')?.env?.NAME, DEPLOY_CHECK);
 });
 
 // The report job runs bin/pr-comment.ts beside a pull-requests: write token, so it checks out the

@@ -74,8 +74,7 @@
               { "context": "e2e" },
               { "context": "visual" },
               { "context": "edge" },
-              { "context": "dependency-review" },
-              { "context": "deploy", "integration_id": 15368 }
+              { "context": "dependency-review" }
             ]
           }
         },
