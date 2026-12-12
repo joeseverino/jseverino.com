@@ -7,7 +7,8 @@ inputs:
   install:
     description: >-
       Install the npm packages through mise's [deps.npm] provider: 'true', or 'false' not at all. A
-      job that does not install runs its task with `mise run --no-deps`.
+      job that does not install runs its task with `mise run --no-deps`, and every script it runs
+      imports no package, as tests/unit/deploy-workflow.test.ts holds.
     default: 'true'
   astro-cache:
     description: Restore and save Astro's image cache, for jobs that build the site.

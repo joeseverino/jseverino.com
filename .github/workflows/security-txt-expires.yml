@@ -27,6 +27,5 @@ jobs:
         with:
           install: 'false'
 
-      # The check imports no package, so nothing is installed for it.
       - name: Check security.txt Expires
         run: mise run --no-deps checks:security-txt

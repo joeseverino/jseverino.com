@@ -1,8 +1,20 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
+import path from 'node:path';
 import { test } from 'node:test';
+import { BUILD_OUTPUT_ROOT, getWorkerAssetsDir } from '@cloudflare/build-output-utils';
 import { load } from 'js-yaml';
+import {
+  type CallExpression,
+  type ExportAllDeclaration,
+  type ExportNamedDeclaration,
+  type Expression,
+  type ImportDeclaration,
+  type ImportExpression,
+  parseSync,
+  Visitor,
+} from 'oxc-parser';
 import { buildOutDir, buildOutputDir, headersTemplate } from '../../src/lib/build-output.ts';
 import { DEPLOY_CHECK } from '../../src/lib/site-config.ts';
 import { fromRoot } from '../../src/lib/site-root.ts';
@@ -82,6 +94,72 @@ test('no job holds both a secret and a write to the repository or an attestation
       for (const scope of writes) assert.notEqual(job.permissions?.[scope], 'write', `${file}: job ${id} holds ${scope}: write`);
     }
   }
+});
+
+// A job that sets up with install: 'false' has no node_modules, so every script it runs, through
+// `node <file>` or a mise task, imports only node: builtins and files of its own, all the way down.
+test('a job that installs no packages runs no script that imports one', () => {
+  const taskScripts = (task: string): string[] => {
+    const info: { run: unknown[]; file: string | null } = JSON.parse(
+      execFileSync('mise', ['tasks', 'info', task, '--json'], { cwd: fromRoot(), encoding: 'utf8' }),
+    );
+    return [...info.run.filter((line) => typeof line === 'string').flatMap(nodeScripts), ...(info.file ? [info.file] : [])];
+  };
+  const nodeScripts = (run: string): string[] => [...run.matchAll(/\bnode\s+([^\s'"]+)/g)].map((match) => fromRoot(match[1] ?? ''));
+  const scripts = (run: string): string[] => [
+    ...nodeScripts(run),
+    ...[...run.matchAll(/\bmise\s+run\s+(?:-\S+\s+)*([^\s-]\S*)/g)].flatMap((match) => taskScripts(match[1] ?? '')),
+  ];
+  const packageFree = workflows.flatMap(({ file, workflow }) =>
+    Object.entries(workflow.jobs)
+      .filter(([, job]) => job.steps?.some((step) => step.with?.install === 'false'))
+      .flatMap(([id, job]) =>
+        (job.steps ?? []).flatMap((step) => (step.run ? scripts(step.run) : [])).map((script) => ({ job: `${file}: job ${id}`, script })),
+      ),
+  );
+  assert.ok(
+    packageFree.some(({ script }) => script.endsWith('bin/publish-dist.ts')),
+    'the dist job is among those read',
+  );
+  const imports = packageFree.flatMap(({ job, script }) =>
+    packageImports(script).map((found) => `${job} runs ${path.relative(fromRoot(), script)}, where ${found}`),
+  );
+  assert.deepEqual(imports, []);
+});
+
+// Every specifier the module graph from `entry` loads that is neither a node: builtin nor a relative file,
+// as `<importer>: <specifier>`. Type-only imports are erased before Node loads the file.
+function packageImports(entry: string): string[] {
+  const found: string[] = [];
+  const seen = new Set<string>();
+  const walk = (file: string): void => {
+    if (seen.has(file) || !/\.[cm]?[jt]s$/.test(file)) return;
+    seen.add(file);
+    const load = (source: Expression | null | undefined): void => {
+      if (source?.type !== 'Literal' || typeof source.value !== 'string')
+        return void found.push(`${path.relative(fromRoot(), file)}: an import no parser can follow`);
+      if (source.value.startsWith('.')) walk(path.resolve(path.dirname(file), source.value));
+      else if (!source.value.startsWith('node:')) found.push(`${path.relative(fromRoot(), file)}: ${source.value}`);
+    };
+    const visitor = {
+      ImportDeclaration: (node: ImportDeclaration) => node.importKind === 'type' || load(node.source),
+      ExportNamedDeclaration: (node: ExportNamedDeclaration) => node.exportKind === 'type' || !node.source || load(node.source),
+      ExportAllDeclaration: (node: ExportAllDeclaration) => node.exportKind === 'type' || load(node.source),
+      ImportExpression: (node: ImportExpression) => load(node.source),
+      // createRequire(...)(specifier) loads a CommonJS module the import graph does not show.
+      CallExpression: ({ callee, arguments: [specifier] }: CallExpression) =>
+        callee.type === 'CallExpression' && callee.callee.type === 'Identifier' && callee.callee.name === 'createRequire' && load(specifier as Expression),
+    };
+    new Visitor(visitor).visit(parseSync(file, fs.readFileSync(file, 'utf8')).program);
+  };
+  walk(entry);
+  return found;
+}
+
+// The package-free jobs import src/lib/build-output.ts, so it names Cloudflare's paths itself.
+test("src/lib/build-output.ts names the paths Cloudflare's build output utilities define", () => {
+  assert.equal(buildOutputDir, BUILD_OUTPUT_ROOT);
+  assert.equal(buildOutDir, path.relative('/', getWorkerAssetsDir('/')));
 });
 
 // A workflow or a gate command line cannot import src/lib/build-output.ts, so each path it writes
