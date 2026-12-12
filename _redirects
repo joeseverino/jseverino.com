@@ -1,8 +1,8 @@
 # Static-asset redirects: https://developers.cloudflare.com/workers/static-assets/redirects/
 # Format:  <source>  <destination>  [<status>]
 #
-# To make a path return 404, leave it unmatched: wrangler.jsonc's
-# `not_found_handling: "404-page"` serves the root 404.html with status 404.
+# To make a path return 404, leave it unmatched: cloudflare.config.ts's
+# `notFoundHandling: "404-page"` serves the root 404.html with status 404.
 
 # The portfolio archive's category path, which older links still carry.
 /category/portfolio/   /portfolio/                       301
