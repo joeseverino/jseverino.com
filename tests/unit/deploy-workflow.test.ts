@@ -100,7 +100,9 @@ test('no job holds both a secret and a write to the repository or an attestation
 // `node <file>` or a mise task, imports only node: builtins and files of its own, all the way down.
 test('a job that installs no packages runs no script that imports one', () => {
   const taskScripts = (task: string): string[] => {
-    const info: { run: unknown[]; file: string | null } = JSON.parse(execFileSync('mise', ['tasks', 'info', task, '--json'], { cwd: fromRoot(), encoding: 'utf8' }));
+    const info: { run: unknown[]; file: string | null } = JSON.parse(
+      execFileSync('mise', ['tasks', 'info', task, '--json'], { cwd: fromRoot(), encoding: 'utf8' }),
+    );
     return [...info.run.filter((line) => typeof line === 'string').flatMap(nodeScripts), ...(info.file ? [info.file] : [])];
   };
   const nodeScripts = (run: string): string[] => [...run.matchAll(/\bnode\s+([^\s'"]+)/g)].map((match) => fromRoot(match[1] ?? ''));
@@ -111,10 +113,17 @@ test('a job that installs no packages runs no script that imports one', () => {
   const packageFree = workflows.flatMap(({ file, workflow }) =>
     Object.entries(workflow.jobs)
       .filter(([, job]) => job.steps?.some((step) => step.with?.install === 'false'))
-      .flatMap(([id, job]) => (job.steps ?? []).flatMap((step) => (step.run ? scripts(step.run) : [])).map((script) => ({ job: `${file}: job ${id}`, script }))),
+      .flatMap(([id, job]) =>
+        (job.steps ?? []).flatMap((step) => (step.run ? scripts(step.run) : [])).map((script) => ({ job: `${file}: job ${id}`, script })),
+      ),
   );
-  assert.ok(packageFree.some(({ script }) => script.endsWith('bin/publish-dist.ts')), 'the dist job is among those read');
-  const imports = packageFree.flatMap(({ job, script }) => packageImports(script).map((found) => `${job} runs ${path.relative(fromRoot(), script)}, where ${found}`));
+  assert.ok(
+    packageFree.some(({ script }) => script.endsWith('bin/publish-dist.ts')),
+    'the dist job is among those read',
+  );
+  const imports = packageFree.flatMap(({ job, script }) =>
+    packageImports(script).map((found) => `${job} runs ${path.relative(fromRoot(), script)}, where ${found}`),
+  );
   assert.deepEqual(imports, []);
 });
 
@@ -127,7 +136,8 @@ function packageImports(entry: string): string[] {
     if (seen.has(file) || !/\.[cm]?[jt]s$/.test(file)) return;
     seen.add(file);
     const load = (source: Expression | null | undefined): void => {
-      if (source?.type !== 'Literal' || typeof source.value !== 'string') return void found.push(`${path.relative(fromRoot(), file)}: an import no parser can follow`);
+      if (source?.type !== 'Literal' || typeof source.value !== 'string')
+        return void found.push(`${path.relative(fromRoot(), file)}: an import no parser can follow`);
       if (source.value.startsWith('.')) walk(path.resolve(path.dirname(file), source.value));
       else if (!source.value.startsWith('node:')) found.push(`${path.relative(fromRoot(), file)}: ${source.value}`);
     };
