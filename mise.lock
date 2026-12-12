@@ -81,7 +81,7 @@ url = "https://registry.npmjs.org/npm/-/npm-12.2.3.tgz"
 
 [[tools."npm:renovate"]]
 version = "45.30.1"
-aube = { path = ".mise/locks/npm-renovate/45.30.1~026f02c4", digest = "sha256:8d76ec7a3804209f110df752ede437a9c4cf2d2846ed38bc2cdead23552bae7d" }
+aube = { path = ".mise/locks/npm-renovate/45.30.1~026f02c4", digest = "sha256:209137f3c74d65e645a75488755ae9aa1b013dead27ee43d5af488bc8528c29e" }
 backend = "npm:renovate"
 specifiers = ["45.30.1"]
 
