@@ -1,16 +1,20 @@
-# The browser suites: `mise run browser` builds once and runs every browser:*
-# gate here and under mise-tasks/browser/. Each suite builds what it serves
-# unless PREBUILT is set, as that aggregate and the CI legs set it. Arguments
-# after the task name go to Playwright: `mise run browser:e2e --ui`.
+# The browser suites: `mise run browser` runs every browser:* gate here and
+# under mise-tasks/browser/. Each suite takes the heavy turn (mise.toml), and
+# the two that serve the build build it first through `depends`. Arguments after
+# the task name go to Playwright: `mise run browser:e2e --ui`.
 
 ["browser:e2e"]
+extends = "heavy"
 description = "The functional Playwright specs pass across Chromium, Firefox, and WebKit"
 hide = true
 timeout = "15m"
+depends = ["build:browser"]
 run = "playwright test -c tests/playwright.config.ts"
 
 ["browser:edge"]
+extends = "heavy"
 description = "The built site served by the local Worker runtime: CSP, headers, 404, contact refusals and security.txt"
 hide = true
 timeout = "5m"
+depends = ["build:browser"]
 run = "playwright test -c tests/playwright.edge.config.ts"

@@ -6,7 +6,7 @@
 #
 # A gate is a task named <job>:<gate>, declared in its job's file under
 # mise-tasks/ (mise-tasks/checks.toml for checks:*). checks:* run before a
-# build, built:* against the build in dist/client/, browser:* in a browser.
+# build, built:* against the build in .cloudflare/output/, browser:* in a browser.
 # Each aggregate runs its job by glob (`mise run -c 'checks:*'`), so a gate
 # added there runs locally and in CI with no second list to edit. Every gate is
 # `hide = true`: the glob and `mise run <gate>` still reach it. `-c` keeps going
@@ -19,7 +19,7 @@
 
 # The mise these tasks run on: the floor for every machine and the release CI
 # installs (.github/actions/setup). Renovate moves it after its release-age hold.
-min_version = "2026.11.14"
+min_version = "2026.12.6"
 
 [settings]
 # [deps.npm] needs it.
@@ -53,12 +53,17 @@ ASTRO_TELEMETRY_DISABLED = "1"
 # content sync's image masters under it, and Astro's encoded images in astro/.
 SITE_CACHE_DIR = "{{ xdg_cache_home }}/jseverino.com"
 ASTRO_CACHE_DIR = "{{ env.SITE_CACHE_DIR }}/astro"
-WRANGLER_SEND_METRICS = "false"
+CF_SEND_TELEMETRY = "false"
 
 [vars]
+# The static assets of the build, as src/lib/build-output.ts derives them, for the
+# gates that name the directory on a command line.
+assets_dir = ".cloudflare/output/v1/workers/default/assets"
 # The engineering docs the docs gates read, as git pathspecs, so a gate reads
 # only tracked files and never a local or untracked copy.
 docs = "README.md AGENTS.md .github/SECURITY.md .github/CONTRIBUTING.md 'docs/*.md' ':(glob)tests/*.md'"
+# Turnstile's always-passing test site key, which the browser suites' builds embed.
+turnstile_test_site_key = "1x00000000000000000000AA"
 # The statuses the online link checks (links:*) count as a live link.
 links_accept = "200,204,206,301,302,303,307,308,403,429,999"
 
@@ -87,21 +92,36 @@ hint = "Run `mise exec -- playwright install chromium firefox webkit`."
 # It loads @playwright/test from node_modules.
 depends = ["packages"]
 
-# A tool only one gate or task runs is lazy, installed on its first run.
+# A tool only one gate or task runs is lazy, installed on its first run; one
+# the registry does not describe names the commands that install it (lazy_bins).
 [tools]
-node = "26.13.1"
+node = "26.15.0"
 # npm installs as its own tool, never the one Node bundles; Renovate's npm
 # manager writes package-lock.json with this release.
 npm = "12.2.3"
 lychee = "0.24.2"
 biome = "2.6.7"
 zizmor = { version = "1.33.1", lazy = true }
-jactionlint = { version = "2.6.0", lazy = true }
+jactionlint = { version = "2.7.1", workflow = "release.yaml", lazy = true }
 # checks:shellcheck, and jactionlint on every workflow `run:` script.
-shellcheck = { version = "0.11.0", lazy = true }
+shellcheck = { version = "0.12.0", lazy = true }
 # make:font's uvx.
-uv = { version = "0.13.9", lazy = true }
-vale = { version = "3.28.1", lazy = true }
+uv = { version = "0.13.14", lazy = true }
+vale = { version = "3.31.0", lazy = true }
+
+# checks:renovate's validator.
+[tools."npm:renovate"]
+version = "45.30.1"
+lazy = true
+lazy_bins = ["renovate-config-validator"]
+# re2's install script fetches the RE2 binding Renovate compiles regexes with
+# in production; without it Renovate falls back to JavaScript's RegExp, which
+# accepts patterns RE2 refuses.
+allow_builds = ["re2"]
+# Yarn's lead maintainer published @yarnpkg/libzip 3.2.2 by hand,
+# registry-signed but without the GitHub Actions provenance 3.2.0 and 3.2.1
+# carried.
+trust_policy_excludes = ["@yarnpkg/libzip@3.2.2"]
 
 # ------------------------------------------------------------ entry points
 # The aggregates CI's jobs and the inner loop run, and the builds they serve.
@@ -113,27 +133,42 @@ description = "Run every static gate, collect-all (CI job build, first phase)"
 alias = "fast"
 run = "mise run -c ${GATE_REPORT_DIR:+\"--report-file=$GATE_REPORT_DIR/checks.json\"} 'checks:*'"
 
+# A task that loads the machine (a build, a browser suite) takes the heavy
+# turn: mise's task locks `gate` then `heavy`, names every checkout,
+# worktree and project on the machine shares, so two such tasks never run at
+# once, and two suites never contend for one fixed port. A waiting task waits
+# with no limit; its timeout starts once it holds the locks. A task started
+# under a holder (dev:look's build) inherits the turn.
+[task_templates.heavy]
+lock = ["gate", "heavy"]
+
 [tasks.build]
+extends = "heavy"
 description = "Build what every deploy ships: the writeup index, astro build, then the CSP hashes"
 timeout = "10m"
 run = "node bin/build-static.ts"
 
 [tasks.built]
-description = "Run every gate on the build in dist/client/, collect-all (CI job build, last phase)"
+description = "Run every gate on the build in .cloudflare/output/, collect-all (CI job build, last phase)"
 run = "mise run -c ${GATE_REPORT_DIR:+\"--report-file=$GATE_REPORT_DIR/built.json\"} 'built:*'"
 
+# The suites that serve the build depend on this, so whatever starts one serves a
+# build of the tree it runs in. browser:visual builds its own fixture with the
+# same key.
 [tasks."build:browser"]
-description = "Build what the browser suites serve under PREBUILT: the deploy build, with the test site key"
+extends = "heavy"
+description = "Build what the browser suites serve: the deploy build, with Turnstile's test site key"
 timeout = "10m"
-run = "node tests/browser-test-env.ts build"
+env = { PUBLIC_TURNSTILE_SITE_KEY = "{{vars.turnstile_test_site_key}}" }
+run = "node bin/build-static.ts"
 
-# One suite at a time (-j 1): each starts browsers and a server, and two at
-# once exhaust a small machine's memory. The suites serve this one build.
+# The suites take the heavy turn one at a time. Under -c a task whose
+# dependency failed still starts, so the build runs first as its own step,
+# which stops the run when it fails, and the suites skip their dependency on it.
 [tasks.browser]
-description = "Run every browser gate, one at a time: one build with the test site key, then each suite"
+description = "Run every browser gate: one build with the test site key, then each suite"
 timeout = "45m"
-env = { PREBUILT = "1" }
-run = ["mise run build:browser", "mise run -c -j 1 'browser:*'"]
+run = ["mise run build:browser", "mise run -c --skip-deps 'browser:*'"]
 
 [tasks.ci]
 description = "Run every gate the pipeline runs: check, then the browser suites"
@@ -173,7 +208,6 @@ run = "node bin/site.ts"
 
 [tasks.dev]
 description = "Start the local dev server"
-depends = ["sync:worker-types"]
 raw_args = true
 interactive = true
 run = "astro dev"
@@ -196,13 +230,6 @@ run = "node bin/sync-content-contract.ts"
 description = "Regenerate the contact OpenAPI from its request contract"
 raw_args = true
 run = "node bin/sync-contact-openapi.ts"
-
-# Gitignored, so every task that type-checks or resolves `Env` depends on this
-# one. Warnings and errors only, so a gate run does not print the Env.
-[tasks."sync:worker-types"]
-description = "Write the Worker's `Env` and runtime types from wrangler.jsonc into src/generated/worker-configuration.d.ts"
-env = { WRANGLER_LOG = "warn" }
-run = "wrangler types src/generated/worker-configuration.d.ts"
 
 [tasks."sync:tokens"]
 description = "Pull design and brand tokens from `severino-brand` into the repo"
@@ -250,23 +277,22 @@ raw_args = true
 run = "astro preview"
 
 [tasks."dev:look"]
+extends = "heavy"
+depends = ["build:browser"]
 description = "Screenshot pages of the build as `preview` serves it, at each width in light and dark, to see a layout change; exit 1 on a page that scrolls sideways or fails to load"
 raw_args = true
 timeout = "30m"
 run = "node bin/dev-look.ts"
 
-# Through the binding, so the database name stays in wrangler.jsonc alone.
-# Every statement in d1.sql is IF NOT EXISTS, so a re-run adds only what is
-# new. interactive: wrangler asks before it runs a file against production.
+# Every statement in d1.sql is IF NOT EXISTS, so a re-run adds only what is new.
 [tasks."d1:schema"]
 description = "Apply `cloudflare/d1.sql` to the D1 database bound as `DB`: `local` (the one `mise run preview` serves) or `remote` (production)"
-interactive = true
 usage = '''
 arg "<database>" help="The local database or production" {
   choices "local" "remote"
 }
 '''
-run = "wrangler d1 execute DB --$usage_database --file=cloudflare/d1.sql"
+run = "node bin/d1-schema.ts $usage_database"
 
 [tasks.lighthouse]
 description = "Run Lighthouse against the live site with the URLs and floors in `tests/lighthouse.json` (needs Chrome; CI runs it weekly)"
@@ -304,8 +330,8 @@ interactive = true
 run = "node bin/sign-security.ts"
 
 [tasks."clean:generated"]
-description = "Remove build output (`dist/`), `.astro/` and the Vite cache; shared caches and synced content stay"
-run = "rm -rf dist .astro node_modules/.vite"
+description = "Remove build output (`.cloudflare/output/`, `dist/`), the generated types, `.astro/` and the Vite cache; shared caches, synced content and local D1 data stay"
+run = "rm -rf .cloudflare/output .cloudflare/types dist .astro node_modules/.vite"
 
 [tasks."setup:browsers"]
 description = "Install the named Playwright browsers and their system packages"

@@ -29,9 +29,7 @@
     "@astrojs/check",
     "@typescript/native",
     "html-validate",
-    "jscpd",
-    // Spawned from node_modules/.bin by bin/lighthouse-check.ts.
-    "lighthouse"
+    "jscpd"
   ],
   "ignoreBinaries": [
     // tests/unit/link-check-workflow.test.ts runs mise itself, which no npm

@@ -47,7 +47,7 @@ See the [Vault-as-CMS Workflow](./Vault-Workflow.md).
 
 GitHub Actions checks out this repository, runs `mise run build` inside
 `mise run check`, and keeps the gated build as the `site` artifact the
-`preview` and `deploy` workflows upload with wrangler. The build:
+`preview` and `deploy` workflows upload with `cf`. The build:
 
 - never touches the private vault: it builds from the committed snapshot
   alone;
@@ -123,12 +123,12 @@ policy that carries no hashes.
 `public/_headers` holds placeholders, and
 [`bin/build-csp.ts`](../bin/build-csp.ts) writes the finished
 `Content-Security-Policy` and `Reporting-Endpoints` headers into
-`dist/_headers` (see Content Security Policy below). The policy is identical
+the built `_headers` (see Content Security Policy below). The policy is identical
 on every request. `mise run checks:docs` holds this table to the `/*` rule.
 
 | Header | Value | Purpose |
 |---|---|---|
-| `Content-Security-Policy` | built into `dist/_headers` by [`bin/build-csp.ts`](../bin/build-csp.ts) | Restricts the scripts, styles, and origins a page may load; detailed below. |
+| `Content-Security-Policy` | written into the built `_headers` by [`bin/build-csp.ts`](../bin/build-csp.ts) | Restricts the scripts, styles, and origins a page may load; detailed below. |
 | `Reporting-Endpoints` | `csp-endpoint="https://jseverino.com/api/csp-report"` | Gives browsers the named endpoint used by CSP `report-to`. |
 | `Strict-Transport-Security` | `max-age=31536000; includeSubDomains` (Cloudflare-managed) | Forces HTTPS for one year on the apex and all subdomains. Set at the Cloudflare zone, so `_headers` does not repeat it. |
 | `X-Content-Type-Options` | `nosniff` | Stops MIME-type sniffing. |
@@ -180,9 +180,10 @@ Worker import alike.
 
 [`bin/build-csp.ts`](../bin/build-csp.ts) runs after `astro build` and again
 after a preview's sitedrift wrap. It keeps the unfilled `_headers` as
-`dist/_headers.template`, outside the served tree, so the second run fills the
-same template. Each run scans every built HTML page, hashes its inline script
-and stylesheet with SHA-256, and writes the policy into `dist/client/_headers`
+`.cloudflare/output/_headers.template`, outside the served tree, so the second
+run fills the same template. Each run scans every built HTML page, hashes its
+inline script and stylesheet with SHA-256, and writes the policy into the
+served `_headers`
 in place of the `__CSP__`, `__CSP_CONTACT__`, `__TT_REPORT_ONLY__`, and
 `__REPORTING_ENDPOINTS__` placeholders. The policy module is
 [`src/lib/csp.ts`](../src/lib/csp.ts) (`htmlPolicy`, `scanInline`,
@@ -302,7 +303,9 @@ The zone and account settings are code: [`cloudflare/zone.json`](../cloudflare/z
 declares them, and `mise run cloudflare check` exits non-zero while the live
 state differs. It declares TLS 1.3 as the minimum with 0-RTT off, the WAF rules
 and rate limit in front of `/api/*`, API Shield on the contact endpoint, and
-bot management with JavaScript Detections off. Every feature that would rewrite
+bot management with JavaScript Detections off, and Client-Side Security off,
+since its sampled report-only policy flags the site's own scripts and the
+enforced policy already reports any script it does not allow. Every feature that would rewrite
 HTML stays off, since it would add markup the build-time hashes do not cover,
 and the Worker's workers.dev preview URLs, which sit outside the zone, admit
 only service tokens. [Cloudflare](./Cloudflare.md) owns each of these: the
@@ -407,7 +410,7 @@ ships to visitors:
   ([`.github/workflows/scorecard.yml`](../.github/workflows/scorecard.yml)).
   The API takes only a result it can verify, so that workflow holds no
   workflow-level env or write permission and runs only Scorecard's approved
-  actions.
+  actions, and a rejected result fails the run.
   The checks below maximum follow from a one-person repo (Branch-Protection,
   Code-Review, Fuzzing, CII-Best-Practices, Contributors), from the
   all-rights-reserved license, and from Vulnerabilities, which counts every
@@ -422,10 +425,11 @@ ships to visitors:
   pull-request workflows cancel a superseded run. The `preview` and `deploy`
   workflows hold the Cloudflare token (in the `production` environment) and
   the Access service token, so they run only the default branch's code and
-  never check out a pull request. A pull request's build does reach wrangler,
-  so `bin/wrap-preview.ts` first refuses a deploy config with any key the
-  adapter does not write (wrangler would run a `build.command` on the runner),
-  another Worker's name, or a script or asset directory outside the build.
+  never check out a pull request. A pull request's build does reach `cf`, so
+  `bin/wrap-preview.ts` first reads it with Cloudflare's own Build Output
+  reader, which refuses a field it does not know, a symlink and a malformed
+  tree, and refuses another or a second Worker and a Container, whose upload
+  runs Docker on the runner.
 - **Pinned and bounded jobs.** Every action is pinned to a commit SHA, with the
   release tag it was taken from beside it, and every runner to a versioned
   label (`ubuntu-26.04`, `macos-26` for the visual baselines). Every job sets
@@ -436,7 +440,7 @@ ships to visitors:
   and `package-lock.json`'s integrity hashes. The one cache is Astro's encoded
   images.
 - **Attested releases.** Every production deploy packages the exact
-  `dist/client/` it shipped with an SBOM and attests both through Sigstore. A
+  static assets it shipped with an SBOM and attests both through Sigstore. A
   signed version tag runs `release.yml`, which publishes those files for the
   tagged commit without rebuilding
   ([`.github/workflows/release.yml`](../.github/workflows/release.yml)); `gh

@@ -26,16 +26,15 @@ hide = true
 run = "node tests/audits/check-security-txt.ts"
 
 ["checks:types"]
-description = "Every TypeScript file compiles under one strict program, and the Worker's routes again under the Workers runtime types wrangler.jsonc declares"
+description = "Every TypeScript file compiles under one strict program, and the Worker's routes again under the Workers runtime types cloudflare.config.ts declares"
 hide = true
-depends = ["sync:worker-types"]
-# astro sync writes the generated types under .astro/ that tsc reads.
+# astro sync writes the generated types tsc reads: Astro's under .astro/, and through the
+# adapter's Vite plugin the Worker's `Env` and runtime types under .cloudflare/types/.
 run = ["astro sync --silent", "tsc -p .", "tsc -p src/tsconfig.worker.json"]
 
 ["checks:astro"]
 description = "`astro check` reports no errors or warnings in the .astro files, content schemas, or imports"
 hide = true
-depends = ["sync:worker-types"]
 # astro sync and astro check both rewrite .astro/; never at once.
 wait_for = ["checks:types"]
 env = { NODE_OPTIONS = "--max-old-space-size=4096" }
@@ -117,14 +116,15 @@ run = "find mise-tasks -type f ! -name '*.toml' -exec shellcheck {} +"
 ["checks:renovate"]
 description = "Renovate's own validator finds no error, warning or needed migration in .github/renovate.json"
 hide = true
-# Pinned here and moved by .github/renovate.json's regex manager for this file.
-# npm prints only errors, so the deprecation warnings of Renovate's own
-# dependencies stay out of the gate's output. re2's install script fetches the
-# RE2 binding Renovate validates regexes with, as it does in production; npx
-# skips the scripts of the dependencies the validator does not use, where
-# .npmrc's strict-allow-scripts would fail it.
-env = { npm_config_loglevel = "error", npm_config_allow_scripts = "re2", npm_config_strict_allow_scripts = "false" }
-run = "npx --yes --package renovate@44.260.3 -- renovate-config-validator --strict --no-global .github/renovate.json"
+run = "renovate-config-validator --strict --no-global .github/renovate.json"
+
+["checks:lock"]
+description = "mise.lock holds every tool mise.toml pins, with the URL and checksum a locked install needs on each platform it names"
+hide = true
+# Offline. A pass lists every platform entry's provenance, so only a failure
+# prints the run.
+output = "summary"
+run = "mise lock --check"
 
 ["checks:tasks"]
 description = "`mise tasks validate` finds no error in the task definitions: no dependency cycle, missing task, bad usage spec, timeout, glob or file task"

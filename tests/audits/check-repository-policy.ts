@@ -4,7 +4,7 @@ import path from 'node:path';
 import { load } from 'js-yaml';
 import { trackedFiles } from '../../bin/lib/git.ts';
 import { runSync } from '../../bin/lib/run.ts';
-import { wranglerConfig } from '../../bin/lib/wrangler-config.ts';
+import cloudflareConfig from '../../cloudflare.config.ts';
 import { siteRoot as root } from '../../src/lib/site-root.ts';
 import { abort, finish, type Problem } from './lib.ts';
 
@@ -62,7 +62,7 @@ if (import.meta.main) {
   // A second copy of a native binary or of the Workers toolchain is a package two
   // dependents disagree on; docs/Dependencies.md says which pin, hold or bridge settles it.
   const lock: { packages: Record<string, unknown> } = JSON.parse(read('package-lock.json'));
-  for (const name of ['esbuild', 'sharp', 'workerd', 'miniflare', 'wrangler']) {
+  for (const name of ['esbuild', 'sharp', 'workerd', 'miniflare', '@cloudflare/config', '@cloudflare/build-output-utils']) {
     const copies = Object.keys(lock.packages).filter((key) => key === `node_modules/${name}` || key.endsWith(`/node_modules/${name}`));
     if (copies.length > 1) {
       fail(
@@ -72,28 +72,28 @@ if (import.meta.main) {
     }
   }
 
-  // The Worker's compatibility date keeps up with the runtime wrangler pins, which Renovate moves:
+  // The Worker's compatibility date keeps up with the runtime cf and the adapter pin, which Renovate moves:
   // it may trail the newest date that workerd supports by at most a quarter, so new runtime
   // behavior is taken on deliberately and never left behind. A later date than workerd's is one
   // the local runtime, and so the edge suite, cannot run.
   const maxTrailDays = 90;
   const { compatibilityDate: supportedDate }: { compatibilityDate: string } = createRequire(import.meta.url)('workerd');
-  const compatibilityDate = wranglerConfig().compatibility_date;
+  const { compatibilityDate } = cloudflareConfig.worker;
   const trailDays = (Date.parse(supportedDate) - Date.parse(compatibilityDate)) / 86_400_000;
   if (Number.isNaN(trailDays)) {
     fail(
-      `wrangler.jsonc compatibility_date "${compatibilityDate}" or workerd's "${supportedDate}" is not a YYYY-MM-DD date`,
-      'write compatibility_date in wrangler.jsonc as YYYY-MM-DD',
+      `cloudflare.config.ts compatibilityDate "${compatibilityDate}" or workerd's "${supportedDate}" is not a YYYY-MM-DD date`,
+      'write compatibilityDate in cloudflare.config.ts as YYYY-MM-DD',
     );
   } else if (trailDays > maxTrailDays) {
     fail(
-      `wrangler.jsonc compatibility_date ${compatibilityDate} trails the installed workerd's ${supportedDate} by ${trailDays} days (at most ${maxTrailDays})`,
-      `move compatibility_date in wrangler.jsonc to ${supportedDate}, then run mise run browser:edge`,
+      `cloudflare.config.ts compatibilityDate ${compatibilityDate} trails the installed workerd's ${supportedDate} by ${trailDays} days (at most ${maxTrailDays})`,
+      `move compatibilityDate in cloudflare.config.ts to ${supportedDate}, then run mise run browser:edge`,
     );
   } else if (trailDays < 0) {
     fail(
-      `wrangler.jsonc compatibility_date ${compatibilityDate} is past the installed workerd's ${supportedDate}`,
-      `move compatibility_date in wrangler.jsonc back to ${supportedDate} or earlier`,
+      `cloudflare.config.ts compatibilityDate ${compatibilityDate} is past the installed workerd's ${supportedDate}`,
+      `move compatibilityDate in cloudflare.config.ts back to ${supportedDate} or earlier`,
     );
   }
 
@@ -146,7 +146,7 @@ if (import.meta.main) {
     fail(`JavaScript files are tracked: ${javascript.join(', ')}`, 'convert each to TypeScript, which Node runs by type stripping');
   }
 
-  // src/generated/ is written by tools (wrangler types among them) and checked against them, not by hand.
+  // src/generated/ is written by tools and checked against them, not by hand.
   const suppressed = existingTracked.filter(
     (file) => /\.(?:astro|[cm]?tsx?)$/.test(file) && !file.startsWith('src/generated/') && SUPPRESSION.test(read(file)),
   );

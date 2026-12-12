@@ -4,10 +4,10 @@ run-name: 'preview ${{ github.event.workflow_run.head_branch }}: ${{ github.even
 # Deploys a pull request's build, once ci passes, as an Access-protected preview version, and keeps
 # one comment on the pull request current. main's builds go to deploy.yml. A workflow_run job runs
 # the default branch's code. The preview job never checks out the pull request, but it does hand
-# the pull request's build to wrangler beside the Cloudflare token: its Worker bundle is uploaded to
-# run on Cloudflare, and its deploy config is read, so bin/wrap-preview.ts first refuses any config
-# key the adapter does not write (wrangler would run a `build.command` on the runner) and any other
-# Worker or path. The preview reports on the commit it shipped through the deploy check-run
+# the pull request's build to cf beside the Cloudflare token: its Worker bundle is uploaded to run
+# on Cloudflare, and its Build Output is read, so bin/wrap-preview.ts first refuses a field the
+# reader does not know, another or a second Worker, and a Container (whose upload runs Docker on
+# the runner). The preview reports on the commit it shipped through the deploy check-run
 # (.github/actions/deploy-check).
 # zizmor's dangerous-triggers finding is accepted on the line below for the reason above:
 # no job checks out or runs the pull request's code on the runner.
@@ -27,7 +27,7 @@ env:
   npm_config_ignore_scripts: 'true'
 
 jobs:
-  # A version with the branch's alias (wrangler derives it from WORKERS_CI_BRANCH), wrapped in
+  # A version with the branch's alias, wrapped in
   # the sitedrift viewer, verified at its own preview URL. It never serves production traffic,
   # and it records no deployment: the environment is here only for the Cloudflare token.
   preview:
@@ -70,14 +70,14 @@ jobs:
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: site
-          path: dist
+          path: .cloudflare/output
           run-id: ${{ github.event.workflow_run.id }}
           github-token: ${{ github.token }}
 
       # The verifier's expected headers come from public/_headers, and the checkout is main's: it
       # takes the pull request's own from its build, read as data, so a header change verifies.
       - name: Hold the verifier to the build's headers
-        run: cp dist/_headers.template public/_headers
+        run: cp .cloudflare/output/_headers.template public/_headers
 
       - name: Wrap the build for review
         run: mise run preview:wrap
@@ -88,12 +88,12 @@ jobs:
         id: upload
         run: |
           set -euo pipefail
-          wrangler versions upload --config dist/server/wrangler.json --tag "${SHA:0:12}" --message "$SHA"
+          mise run deploy:upload --commit "$SHA" --branch "$BRANCH"
           jq -r 'select(.type == "version-upload") | "url=\(.preview_url // error("no preview URL; are preview URLs on?"))", "alias=\(.preview_alias_url // "")"' \
             "$WRANGLER_OUTPUT_FILE_PATH" >> "$GITHUB_OUTPUT"
         env:
-          WRANGLER_CI_GENERATE_PREVIEW_ALIAS: 'true'
-          WRANGLER_OUTPUT_FILE_PATH: ${{ runner.temp }}/wrangler.ndjson
+          # cf writes its version-upload record to the file Wrangler's variable names.
+          WRANGLER_OUTPUT_FILE_PATH: ${{ runner.temp }}/cf.ndjson
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
 

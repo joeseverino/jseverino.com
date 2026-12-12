@@ -23,9 +23,9 @@ checkout and never syncs the vault. `mise run fast` runs only the `checks:*`
 gates.
 
 **`mise run browser`**: builds once with the Turnstile test key, then runs
-the three browser suites one at a time against that build (`PREBUILT=1`).
-Each suite run alone builds what it serves, and arguments after a browser task
-go to Playwright: `mise run browser:e2e --ui` opens the interactive runner.
+the three browser suites one at a time against that build. A suite run alone
+builds what it serves first, and arguments after a browser task go to
+Playwright: `mise run browser:e2e --ui` opens the interactive runner.
 Updating the visual baselines follows
 [the baseline rule](../AGENTS.md#visual-baselines). `mise run ci` is `check`
 and then `browser`: every gate the pipeline runs.
@@ -100,7 +100,12 @@ lockfile's Lighthouse (the generation PageSpeed Insights scores with), auditing
 each URL in `tests/lighthouse.json` on each form factor it lists against that
 form factor's floor per category. Prints a score line per page and form
 factor, writes the table to the job summary in CI, and exits non-zero on an
-audit execution failure or any score below its floor. Uses the lockfile's
+audit execution failure or any score below its floor. Under a miss it prints
+each weighted audit that cost the category points, with that audit's items;
+`inspector-issues` items are the full DevTools issues (a CSP issue's directive,
+violation type, blocked URL, source location and report-only flag), read from
+the artifacts Lighthouse saves (`--gather-mode`/`--audit-mode`) beside the
+report and kept only for a page that missed. Uses the lockfile's
 Playwright Chromium (`mise exec -- playwright install chromium`), with
 `CHROME_PATH` available for an explicit browser override. CI installs Chromium
 and its system packages with `mise run setup:browsers chromium` before the
@@ -159,7 +164,7 @@ reports an advisory ([`Dependencies.md`](./Dependencies.md)). The publishing wor
 
 - **Usage:** `browser`
 
-Run every browser gate, one at a time: one build with the test site key, then each suite
+Run every browser gate: one build with the test site key, then each suite
 
 ## `build`
 
@@ -171,13 +176,13 @@ Build what every deploy ships: the writeup index, astro build, then the CSP hash
 
 - **Usage:** `build:browser`
 
-Build what the browser suites serve under PREBUILT: the deploy build, with the test site key
+Build what the browser suites serve: the deploy build, with Turnstile's test site key
 
 ## `built`
 
 - **Usage:** `built`
 
-Run every gate on the build in dist/client/, collect-all (CI job build, last phase)
+Run every gate on the build in .cloudflare/output/, collect-all (CI job build, last phase)
 
 ## `check`
 
@@ -202,7 +207,7 @@ Run every gate the pipeline runs: check, then the browser suites
 
 - **Usage:** `clean:generated`
 
-Remove build output (`dist/`), `.astro/` and the Vite cache; shared caches and synced content stay
+Remove build output (`.cloudflare/output/`, `dist/`), the generated types, `.astro/` and the Vite cache; shared caches, synced content and local D1 data stay
 
 ## `cloudflare`
 
@@ -222,6 +227,40 @@ Apply `cloudflare/d1.sql` to the D1 database bound as `DB`: `local` (the one `mi
 
   **Choices:** `local`, `remote`
 
+## `deploy:promote`
+
+Send all of production's traffic to an uploaded Worker version, annotated with its commit; `--dry-run` prints the request with no credentials
+
+
+- **Usage:** `deploy:promote <FLAGS>`
+
+### Flags
+- **`--version <id>`** — The version `deploy:upload` created
+- **`--commit <sha>`** — The commit the version is of
+- **`--dry-run`** — Print the request without sending it
+
+## `deploy:triggers`
+
+Apply the build's triggers: versions carry none, so this applies `cloudflare.config.ts`'s workersDev and previewUrls; `--dry-run` checks them with no credentials
+
+
+- **Usage:** `deploy:triggers [--dry-run]`
+
+### Flags
+- **`--dry-run`** — Run cf's checks without applying the triggers
+
+## `deploy:upload`
+
+Upload the build in `.cloudflare/output/` as a Worker version tagged with its commit, under a branch's preview alias when given one; `--dry-run` checks it with no credentials
+
+
+- **Usage:** `deploy:upload <FLAGS>`
+
+### Flags
+- **`--commit <sha>`** — The commit the build is of: the version's message, and its tag in short form
+- **`--branch <branch>`** — A pull request's branch, which names the version's preview alias
+- **`--dry-run`** — Run cf's checks on the build without uploading
+
 ## `deploy:verify`
 
 - **Usage:** `deploy:verify`
@@ -230,13 +269,13 @@ Verify remote CI and the live production deploy, after the merge deploys, from a
 
 ## `dev`
 
-- Depends: sync:worker-types
-
 - **Usage:** `dev`
 
 Start the local dev server
 
 ## `dev:look`
+
+- Depends: build:browser
 
 - **Usage:** `dev:look`
 
@@ -390,10 +429,4 @@ Regenerate the typed projections of the content contract
 - **Usage:** `sync:tokens`
 
 Pull design and brand tokens from `severino-brand` into the repo
-
-## `sync:worker-types`
-
-- **Usage:** `sync:worker-types`
-
-Write the Worker's `Env` and runtime types from wrangler.jsonc into src/generated/worker-configuration.d.ts
 <!-- /mise-tasks -->

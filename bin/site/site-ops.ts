@@ -3,10 +3,10 @@
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import cloudflareConfig from '../../cloudflare.config.ts';
 import { errorMessage } from '../../src/lib/error-message.ts';
 import { createClient } from '../lib/cloudflare.ts';
 import { DetailedError } from '../lib/detailed-error.ts';
-import { wranglerConfig } from '../lib/wrangler-config.ts';
 
 export interface SiteOpsConfig {
   d1Database: string;
@@ -20,10 +20,10 @@ export interface SiteOpsConfig {
 // the environment (injected by `op run`), the same as every other Cloudflare script here.
 export function siteOpsConfig(): SiteOpsConfig {
   // The database the Worker binds, so the reads name the one it writes.
-  const [database] = wranglerConfig().d1_databases;
-  if (!database) throw new SiteOpsError('wrangler.jsonc binds no D1 database');
+  const { name } = cloudflareConfig.worker.env.DB;
+  if (!name) throw new SiteOpsError('cloudflare.config.ts names no D1 database for DB');
   return {
-    d1Database: database.database_name,
+    d1Database: name,
     auditLog: path.join(os.homedir(), '.local', 'state', 'jseverino.com', 'audit.log'),
     token: process.env.CLOUDFLARE_API_TOKEN,
     accountId: process.env.CLOUDFLARE_ACCOUNT_ID,

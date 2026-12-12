@@ -4,9 +4,10 @@ The repository's merge rules, security features, Actions permissions, and the
 `main` and `dist` rulesets are declared in [`.github/repo.json`](../.github/repo.json) and
 checked against the live repository by `bin/github.ts`. The file is validated by
 [`.github/repo.schema.json`](../.github/repo.schema.json) and holds no tokens; the
-only id in it is GitHub Actions' public app id (`15368`), which pins the required
-`deploy` check to the check-run the deploy workflows open, so no other app can
-satisfy it, and is the one actor that may move `dist`. The Cloudflare side of the same pattern is in [Cloudflare](./Cloudflare.md).
+only id in it is GitHub Actions' public app id (`15368`), the one actor that may
+move `dist`. A pull request's preview is not a required check: its job runs
+`main`'s code on the pull request's build, so it cannot judge a change to the
+preview itself, and `main`'s deploy verifies the merged build before it serves it. The Cloudflare side of the same pattern is in [Cloudflare](./Cloudflare.md).
 
 ## What is declared
 

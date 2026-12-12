@@ -52,6 +52,7 @@ async function readLive(client: Client, desired: DesiredState): Promise<LiveStat
     firewall: await client.maybe<Ruleset>(`/zones/:zone/rulesets/phases/${FIREWALL_PHASE}/entrypoint`),
     ratelimit: await client.maybe<Ruleset>(`/zones/:zone/rulesets/phases/${RATELIMIT_PHASE}/entrypoint`),
     botManagement: await client.maybe<Record<string, unknown>>('/zones/:zone/bot_management'),
+    pageShield: await client.maybe<Record<string, unknown>>('/zones/:zone/page_shield'),
     accessApps: await client.list<AccessApp>('/accounts/:account/access/apps'),
     schemas: await client.get<ApiSchema[]>('/zones/:zone/schema_validation/schemas?omit_source=false'),
     validationSettings: await client.get<ValidationSettings>('/zones/:zone/schema_validation/settings'),
@@ -191,25 +192,18 @@ function settingsItems(desired: DesiredState, live: LiveState): Item[] {
   return items;
 }
 
-// The writable fields apply carries over from the live zone, so a PUT that
+// The writable bot_management fields apply carries over from the live zone, so a PUT that
 // sets the declared ones does not reset the rest to their defaults.
 const BOT_MANAGEMENT_KEPT = ['ai_bots_protection', 'content_bots_protection', 'crawler_protection'] as const;
 
-function botManagementItem(desired: DesiredState, live: LiveState): Item {
-  const want = desired.botManagement;
-  if (!live.botManagement) return item('bot-management', 'bot_management', want, null, 'unavailable', [], 'not exposed for this zone');
-  const have = pick(live.botManagement, Object.keys(want));
-  if (same(have, want)) return item('bot-management', 'bot_management', want, have, 'ok');
-  const body = { ...pick(live.botManagement, BOT_MANAGEMENT_KEPT), ...want };
-  return item(
-    'bot-management',
-    'bot_management',
-    want,
-    have,
-    'drift',
-    [{ method: 'PUT', path: '/zones/:zone/bot_management', body }],
-    `differs: ${changedKeys(want, have).join(', ')}`,
-  );
+// One zone endpoint written whole by PUT (/zones/:zone/<name>): the declared fields, over the
+// live values of `kept`.
+function putItem(area: string, name: string, want: Record<string, unknown>, live: Record<string, unknown> | null, kept: readonly string[] = []): Item {
+  if (!live) return item(area, name, want, null, 'unavailable', [], 'not exposed for this zone');
+  const have = pick(live, Object.keys(want));
+  if (same(have, want)) return item(area, name, want, have, 'ok');
+  const body = { ...pick(live, kept), ...want };
+  return item(area, name, want, have, 'drift', [{ method: 'PUT', path: `/zones/:zone/${name}`, body }], `differs: ${changedKeys(want, have).join(', ')}`);
 }
 
 // Dashboard rules count against the limit, so the check is on the phase's total.
@@ -405,7 +399,8 @@ function turnstileItem(desired: DesiredState, live: LiveState): Item {
 function diff(desired: DesiredState, live: LiveState, openapi: string): Item[] {
   return [
     ...settingsItems(desired, live),
-    botManagementItem(desired, live),
+    putItem('bot-management', 'bot_management', desired.botManagement, live.botManagement, BOT_MANAGEMENT_KEPT),
+    putItem('client-side-security', 'page_shield', desired.pageShield, live.pageShield),
     dnssecItem(desired, live),
     ...rulesetItems(
       desired,

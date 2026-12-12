@@ -13,6 +13,7 @@ export interface FakeState {
   settings: Record<string, { value: unknown; editable?: boolean }>;
   dnssec: Fields;
   botManagement: Fields;
+  pageShield: Fields;
   rulesets: Record<string, { id: string; phase?: string; rules: LiveRule[] }>;
   accessApps: AccessApp[];
   schemas: ApiSchema[];
@@ -77,6 +78,8 @@ export function createCloudflareFake(seed: FakeState, token: string) {
       };
       return ok(state.botManagement);
     }),
+    route('GET', /^\/zones\/zone-0001\/page_shield$/, () => ok(state.pageShield)),
+    route<Fields>('PUT', /^\/zones\/zone-0001\/page_shield$/, (_g, _u, body) => ok(Object.assign(state.pageShield, body))),
     route('GET', /^\/zones\/zone-0001\/dnssec$/, () => ok(state.dnssec)),
     route<Fields>('PATCH', /^\/zones\/zone-0001\/dnssec$/, (_g, _u, body) => ok(Object.assign(state.dnssec, body))),
     route('GET', /^\/zones\/zone-0001\/rulesets\/phases\/([^/]+)\/entrypoint$/, ([phase]) =>

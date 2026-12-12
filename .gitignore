@@ -1,12 +1,11 @@
 # Dependencies
 node_modules
 
-# Astro and Wrangler generated state
+# Astro's and Cloudflare's generated state: the build output, the Worker's types and local data
 .astro/
-.wrangler/
-/src/generated/worker-configuration.d.ts
+.cloudflare/
 
-# Build output
+# Astro's outDir, which the Cloudflare adapter leaves empty
 /dist/
 
 # This checkout's own output (src/lib/site-root.ts, fromCheckoutCache): test and

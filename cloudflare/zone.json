@@ -31,6 +31,9 @@
     "ai_search": "disabled",
     "ai_user": "disabled"
   },
+  "pageShield": {
+    "enabled": false
+  },
   "firewall": [
     {
       "id": "api-request",

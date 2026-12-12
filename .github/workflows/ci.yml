@@ -62,14 +62,14 @@ jobs:
           retention-days: 1
           if-no-files-found: ignore
 
-      # The deploy workflow downloads this unchanged for production, and the preview
-      # workflow wraps it for a pull request. Hidden files hold .well-known/ and the
-      # asset ignore list.
+      # The Build Output `cf` deploys and the _headers template beside it. The deploy
+      # workflow downloads this unchanged for production, and the preview workflow wraps
+      # it for a pull request. Hidden files hold .well-known/.
       - name: Upload the build
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: site
-          path: dist/
+          path: .cloudflare/output/
           include-hidden-files: true
           retention-days: 7
           if-no-files-found: error
@@ -83,7 +83,7 @@ jobs:
     runs-on: ubuntu-26.04
     timeout-minutes: 15
     container:
-      image: mcr.microsoft.com/playwright:v1.65.1-noble@sha256:1507cbfc550a63a6b7396791ca4f00df17beb56342d2447b3f106c306f525579
+      image: mcr.microsoft.com/playwright:v1.66.0-noble@sha256:34fd38488e4367bb217f88795119f8f07eb2822ee8684d7f24d3430945319bbe
       options: --user 1001 --ipc=host
     # Node and npm alone: the suite runs Playwright from the lockfile.
     env:
@@ -99,14 +99,10 @@ jobs:
         with:
           astro-cache: 'true'
 
-      # The suite then serves this build (PREBUILT).
-      - name: Build with the test site key
-        run: mise run build:browser
-
+      # The task builds what it serves first (build:browser).
       - name: Cross-browser suite
         run: mise run browser:e2e
         env:
-          PREBUILT: '1'
           PLAYWRIGHT_REPORT: '1'
 
       - name: Summarize results
@@ -142,7 +138,7 @@ jobs:
     name: ${{ matrix.suite }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
-    # Node and npm alone: the suites run Playwright and wrangler from the lockfile.
+    # Node and npm alone: the suites run Playwright and the Worker runtime from the lockfile.
     env:
       MISE_ENABLE_TOOLS: node,npm
     strategy:
@@ -153,12 +149,12 @@ jobs:
             title: Visual baselines
             os: macos-26
             browsers: chromium
-            prebuild: false
+            astro-cache: false
           - suite: edge
             title: Edge runtime
             os: ubuntu-26.04
             browsers: ''
-            prebuild: true
+            astro-cache: true
     steps:
       - name: Check out
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -168,7 +164,7 @@ jobs:
       - name: Set up the toolchain
         uses: $/.github/actions/setup
         with:
-          astro-cache: ${{ matrix.prebuild }}
+          astro-cache: ${{ matrix.astro-cache }}
 
       # A stalled browser download fails here instead of holding the job to its timeout.
       - name: Install browsers
@@ -176,16 +172,10 @@ jobs:
         timeout-minutes: 12
         run: mise run setup:browsers ${{ matrix.browsers }}
 
-      # The suite then serves this build (PREBUILT).
-      - name: Build with the test site key
-        if: matrix.prebuild
-        run: mise run build:browser
-
       - name: ${{ matrix.title }}
         run: mise run "browser:$SUITE"
         env:
           SUITE: ${{ matrix.suite }}
-          PREBUILT: ${{ matrix.prebuild && '1' || '' }}
           PLAYWRIGHT_REPORT: '1'
 
       - name: Summarize results

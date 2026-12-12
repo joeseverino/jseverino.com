@@ -52,9 +52,13 @@ const onTarget = ({ origin }: Target, url: string): string => {
 };
 
 // The main ruleset's required checks, less the ones that only run on pull
-// requests. The deploy check is one of them, so main's commit is waited on until it is live.
+// requests, and the deploy check, which main's deploy opens on its commit, so
+// main's commit is waited on until it is live.
 const PULL_REQUEST_ONLY = new Set(['dependency-review']);
-const requiredChecks = async (): Promise<string[]> => (await requiredContexts(repository, DEFAULT_BRANCH)).filter((name) => !PULL_REQUEST_ONLY.has(name));
+const requiredChecks = async (): Promise<string[]> => [
+  ...(await requiredContexts(repository, DEFAULT_BRANCH)).filter((name) => !PULL_REQUEST_ONLY.has(name)),
+  DEPLOY_CHECK,
+];
 
 async function fetchChecked(url: string, options: RequestInit = {}): Promise<Response> {
   const response = await fetch(url, {

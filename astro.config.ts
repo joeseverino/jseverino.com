@@ -5,8 +5,6 @@ import sitemap from '@astrojs/sitemap';
 import { defineConfig } from 'astro/config';
 import { contentOverlay } from './src/integrations/content-overlay.ts';
 import { sitedriftPreview } from './src/integrations/sitedrift-preview.ts';
-import { astroOutDir } from './src/lib/build-output.ts';
-import { IMAGE_WIDTHS } from './src/lib/images.ts';
 import { processorOptions } from './src/lib/markdown/index.ts';
 import { SITE_ORIGIN as origin, writeupUrl } from './src/lib/site-config.ts';
 import { sitemapLastmods } from './src/lib/sitemap.ts';
@@ -42,7 +40,6 @@ export default defineConfig({
   }),
   // Nothing uses sessions, so the adapter provisions no KV namespace for them.
   session: false,
-  outDir: `./${astroOutDir}`,
   // Encoded images are cached by source and options, so one cache serves every
   // checkout and worktree; mise's [env] sets it under the repository's cache root.
   ...(process.env.ASTRO_CACHE_DIR && { cacheDir: process.env.ASTRO_CACHE_DIR }),
@@ -59,7 +56,6 @@ export default defineConfig({
     processor: satteri(processorOptions),
   },
   image: {
-    breakpoints: IMAGE_WIDTHS,
     service: {
       entrypoint: 'astro/assets/services/sharp',
       config: {
@@ -95,13 +91,6 @@ export default defineConfig({
       // leaves lightningcss with no targets, and then it folds `animation-timeline` into the
       // `animation` shorthand, which no browser parses.
       cssTarget: ['chrome123', 'firefox121', 'safari26.2', 'ios26.2'],
-      // Silences the bundler's report of Astro's "use astro:head-inject" directive in MDX modules.
-      rolldownOptions: {
-        onwarn(warning, warn) {
-          if (warning.code === 'MODULE_LEVEL_DIRECTIVE' && warning.id?.includes('.mdx')) return;
-          warn(warning);
-        },
-      },
     },
     server: {
       allowedHosts: devAllowedHosts,

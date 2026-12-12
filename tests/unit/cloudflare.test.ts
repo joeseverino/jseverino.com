@@ -29,6 +29,7 @@ const DESIRED_FIELDS = {
   hsts: true,
   dnssec: true,
   botManagement: true,
+  pageShield: true,
   firewall: true,
   rateLimit: true,
   preview: true,
@@ -77,6 +78,7 @@ describe('check', () => {
     assert.equal(status('email_obfuscation'), 'drift');
     assert.equal(status('tls_1_3'), 'ok');
     assert.equal(status('bot_management'), 'drift');
+    assert.equal(status('page_shield'), 'drift');
     assert.equal(status('hsts'), 'ok');
     assert.equal(status('server_side_exclude'), 'unavailable');
     assert.equal(status('jseverino-com-api-request'), 'drift');
@@ -180,6 +182,7 @@ describe('plan', () => {
     const lines = await shared.planLines(createCloudflareFake(seed, TOKEN));
     assert.ok(lines.includes('PATCH /zones/:zone/settings/automatic_https_rewrites'));
     assert.ok(lines.includes('PUT /zones/:zone/bot_management'));
+    assert.ok(lines.includes('PUT /zones/:zone/page_shield'));
     assert.ok(lines.includes('PATCH /zones/:zone/settings/browser_cache_ttl'));
     assert.ok(lines.includes('DELETE /zones/:zone/rulesets/ruleset-fw/rules/rule-api-method'));
     assert.ok(lines.includes('DELETE /zones/:zone/rulesets/ruleset-fw/rules/rule-retired'));
@@ -223,6 +226,7 @@ describe('apply --yes', () => {
       { ...desired.botManagement, ai_bots_protection: 'block', content_bots_protection: 'block', crawler_protection: 'disabled' },
       'the declared fields are set and the undeclared writable ones keep their live values',
     );
+    assert.equal(fake.state.pageShield.enabled, false);
     const header = fake.state.settings.security_header?.value as { strict_transport_security: { nosniff: boolean } };
     assert.equal(header.strict_transport_security.nosniff, false, 'HSTS keeps fields zone.json does not own');
     assert.equal(fake.state.validationSettings.validation_default_mitigation_action, 'none', "the zone default is not this file's");

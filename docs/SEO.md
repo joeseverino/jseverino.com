@@ -102,7 +102,7 @@ Then inspect generated HTML for:
 - article pages emit `image` as an `ImageObject` with `width` and `height`, not a bare URL;
 - `/about/` and `/resume/` include a `ProfilePage` node, `/portfolio/` a `CollectionPage`, and `/tag/<slug>/` an `ItemList` whose `itemListElement` covers every writeup in the tag;
 - the RSS autodiscovery `<link rel="alternate">` is present on every page;
-- `dist/sitemap-0.xml` URLs each carry a `<lastmod>`;
+- the built `sitemap-0.xml` URLs each carry a `<lastmod>`;
 - `ProjectCard` and article hero `<img alt>` describes the image, not the writeup title.
 
 For a pull request, also read sitedrift's SEO panel on its preview

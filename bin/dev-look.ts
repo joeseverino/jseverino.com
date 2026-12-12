@@ -11,13 +11,12 @@ import path from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { pathToFileURL } from 'node:url';
 import { chromium, type Page } from '@playwright/test';
-import { buildOutDir, workerConfig } from '../src/lib/build-output.ts';
+import { buildOutDir } from '../src/lib/build-output.ts';
 import { errorMessage } from '../src/lib/error-message.ts';
-import { fromCheckoutCache, fromRoot, siteRoot } from '../src/lib/site-root.ts';
+import { fromCheckoutCache, siteRoot } from '../src/lib/site-root.ts';
 import { sitemapUrls } from '../src/lib/sitemap.ts';
-import { cli, exitWith, flag, positiveInt } from './lib/args.ts';
+import { cli, exitWith, positiveInt } from './lib/args.ts';
 import { mapLimit } from './lib/map-limit.ts';
-import { spawnResult } from './lib/run.ts';
 
 const USAGE = `usage: mise run dev:look [options] <page>... | all
 
@@ -35,8 +34,8 @@ Options:
                     scheme, after it has drawn and before the screenshot, and print what it returns.
                     It receives { path, width, scheme }, as in
                     export default () => document.querySelector('h1')?.getBoundingClientRect().toJSON()
-  --build           Rebuild first (mise run build:browser's build); without it, the existing build
-                    is served, and built only when there is none
+
+The task builds first (mise run build:browser).
 
 Writes <page>-<width>-<scheme>.png full-page, with viewport-height slices beside it
 (<page>-<width>-<scheme>.1.png, .2.png, ...), to .cache/look/, cleared each run.
@@ -203,7 +202,6 @@ async function look(): Promise<number> {
       widths: { type: 'string', default: '390,768,1440' },
       schemes: { type: 'string', default: 'light,dark' },
       eval: { type: 'string' },
-      build: flag,
     },
   });
   if (positionals.length === 0) throw new Error(`name a page or all\n\n${USAGE}`);
@@ -220,11 +218,6 @@ async function look(): Promise<number> {
   const probe = values.eval ? (await import(pathToFileURL(path.resolve(process.env.MISE_ORIGINAL_CWD ?? '', values.eval)).href)).default : undefined;
   if (values.eval && typeof probe !== 'function') throw new Error(`--eval: ${values.eval} exports no default function`);
 
-  if (values.build || !fs.existsSync(fromRoot(buildOutDir)) || !fs.existsSync(fromRoot(workerConfig))) {
-    console.log('dev:look: building (mise run build:browser)');
-    const { code } = spawnResult(process.execPath, ['tests/browser-test-env.ts', 'build'], { cwd: siteRoot, stdio: 'inherit' });
-    if (code !== 0) return code;
-  }
   const pages = positionals.includes('all') ? [...(await sitemapPaths()), NOT_FOUND] : positionals;
   const targets = [...new Map(pages.map((page) => [target(page).path, target(page)])).values()];
 

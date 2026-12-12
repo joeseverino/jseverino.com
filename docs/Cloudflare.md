@@ -2,7 +2,7 @@
 
 The site runs on Cloudflare: one Worker with static assets, built by Astro's
 Cloudflare adapter, one D1 database, Turnstile, and the zone in front of it. The
-repo holds the Worker's config ([`wrangler.jsonc`](../wrangler.jsonc)) and a
+repo holds the Worker's config ([`cloudflare.config.ts`](../cloudflare.config.ts)) and a
 desired-state file for the zone and account.
 [`bin/cloudflare.ts`](../bin/cloudflare.ts) checks the live state against it and
 applies the difference.
@@ -13,13 +13,13 @@ applies the difference.
 |---|---|---|
 | Response headers, cache rules | [`public/_headers`](../public/_headers) | every deploy |
 | Redirects | [`public/_redirects`](../public/_redirects) | every deploy |
-| Which requests start the Worker, 404 and trailing-slash handling, D1 binding, compatibility date | [`wrangler.jsonc`](../wrangler.jsonc) | every deploy |
+| Which requests start the Worker, 404 and trailing-slash handling, D1 binding, compatibility date | [`cloudflare.config.ts`](../cloudflare.config.ts) | every deploy |
 | Contact form, CSP reports | [`src/pages/api/`](../src/pages/api/), handlers in [`src/lib/api/`](../src/lib/api/) | every deploy |
 | Preview proxy | [`src/integrations/sitedrift-route.ts`](../src/integrations/sitedrift-route.ts) | every deploy |
-| Zone settings, HSTS, DNSSEC, bot management, WAF custom rules, rate limit | [`cloudflare/zone.json`](../cloudflare/zone.json) | `mise run cloudflare apply` |
+| Zone settings, HSTS, DNSSEC, bot management, client-side security, WAF custom rules, rate limit | [`cloudflare/zone.json`](../cloudflare/zone.json) | `mise run cloudflare apply` |
 | API Shield, Turnstile hostnames | [`cloudflare/zone.json`](../cloudflare/zone.json) | `mise run cloudflare apply` |
 | Preview Access application and its Service Auth policies | dashboard (checked by `cloudflare check`, never applied) | [Preview access](#preview-access) |
-| The D1 database, the Turnstile widget, the Worker's secret and custom domain, Web Analytics | dashboard or wrangler | by hand ([Standing up the Worker](#standing-up-the-worker)) |
+| The D1 database, the Turnstile widget, the Worker's secret and custom domain, Web Analytics | dashboard or `cf` | by hand ([Standing up the Worker](#standing-up-the-worker)) |
 
 [`cloudflare/zone.json`](../cloudflare/zone.json) is validated by
 [`cloudflare/zone.schema.json`](../cloudflare/zone.schema.json), whose
@@ -29,17 +29,19 @@ the tool looks both up from the zone name at runtime.
 ### Worker routing
 
 Every page is prerendered and served as a static asset without starting the
-Worker. `run_worker_first` in [`wrangler.jsonc`](../wrangler.jsonc) sends only
+Worker. `runWorkerFirst` in [`cloudflare.config.ts`](../cloudflare.config.ts) sends only
 `/api/*` and `/__sitedrift/*` to it, the routes that set `prerender = false`.
-`not_found_handling: "404-page"` answers a miss anywhere with the root
+`notFoundHandling: "404-page"` answers a miss anywhere with the root
 `404.html`, which carries the same policy as every page, and
-`html_handling: "auto-trailing-slash"` redirects `/about` to `/about/` with a
+`htmlHandling: "auto-trailing-slash"` redirects `/about` to `/about/` with a
 307. Static asset requests are not billed as Worker requests.
 
-The adapter writes the static site to `dist/client/` and the Worker with its
-deploy config to `dist/server/` (`dist/server/wrangler.json`, which `wrangler deploy`
-reads). [`bin/build-csp.ts`](../bin/build-csp.ts) writes the
-Content-Security-Policy into `dist/client/_headers` at build time, so it does not
+The adapter's Vite plugin writes the build as Cloudflare's Build Output under
+`.cloudflare/output/v1/`: the Worker's config and bundle, and the static site in
+`workers/default/assets/`, which `astro preview` serves and `cf` deploys
+([`src/lib/build-output.ts`](../src/lib/build-output.ts) names the paths).
+[`bin/build-csp.ts`](../bin/build-csp.ts) writes the
+Content-Security-Policy into the built `_headers` at build time, so it does not
 depend on the Worker. The assets layer applies `_headers` to static assets only,
 so [`src/middleware.ts`](../src/middleware.ts) gives every response the Worker
 renders the `/*` rule's security headers, with a policy that has no hashes.
@@ -61,7 +63,7 @@ the built `_headers` has a leftover placeholder, lists a path twice, lacks a
 
 Zone controls (WAF, rate limit, HSTS, API Shield) apply only to hostnames in the
 zone, and workers.dev is outside it. The Worker therefore has no workers.dev
-production alias (`workers_dev: false` in [`wrangler.jsonc`](../wrangler.jsonc)),
+production alias (`workersDev: false` in [`cloudflare.config.ts`](../cloudflare.config.ts)),
 and its preview URLs sit behind Access.
 
 ## Preview access
@@ -163,6 +165,20 @@ the PUT leaves out. Apply therefore sends the declared fields over the live
 values of `ai_bots_protection`, `content_bots_protection`, and
 `crawler_protection`, so dashboard changes to those three survive an apply.
 
+## Client-side security
+
+`pageShield` in `zone.json` declares the zone's Client-Side Security (Page
+Shield) settings, with `enabled` `false`. Its script monitor adds a
+`Content-Security-Policy-Report-Only` header to a sample of HTML responses,
+with `script-src 'unsafe-inline' 'unsafe-eval'` and `connect-src 'none'`, and
+Cloudflare cannot drop that header while monitoring is on. Every script the
+page loads violates it, the site's own `/_astro/` modules included, and each
+violation is a DevTools issue that costs the sampled page its Lighthouse
+best-practices points. The site's enforced policy already blocks and reports
+any script it does not allow ([Violation reports](./Security.md#violation-reports)).
+The endpoint is `PUT /zones/:zone/page_shield`, which the Zone Settings
+permission covers.
+
 ## Turnstile
 
 The contact handler ([`src/lib/api/contact.ts`](../src/lib/api/contact.ts))
@@ -231,14 +247,14 @@ The repository's own settings follow the same check, plan, and apply pattern in
 ## Standing up the Worker
 
 CI deploys every version after the first. These steps run once, by hand and in
-order, for a new account or a fresh instance of the site. The wrangler commands
-run through `mise exec --`, which puts the lockfile's wrangler on the `PATH`.
+order, for a new account or a fresh instance of the site. The `cf` commands
+run through `mise exec --`, which puts the lockfile's `cf` on the `PATH`.
 
-1. **The D1 database.** Create it under the `database_name` in
-   [`wrangler.jsonc`](../wrangler.jsonc), then apply the schema:
+1. **The D1 database.** Create it under the name the `DB` binding gives in
+   [`cloudflare.config.ts`](../cloudflare.config.ts), then apply the schema:
 
    ```sh
-   mise exec -- wrangler d1 create jseverino-contact
+   mise exec -- cf d1 create --name jseverino-contact
    mise run d1:schema remote
    ```
 
@@ -250,23 +266,21 @@ run through `mise exec --`, which puts the lockfile's wrangler on the `PATH`.
 3. **The deploy credentials.** The `preview` and `deploy` workflows read
    `CLOUDFLARE_API_TOKEN` from the `production` environment's secrets and
    `CLOUDFLARE_ACCOUNT_ID` from the repository variables. Scope the token to
-   this account: Workers Scripts edit, plus D1 read so wrangler can resolve the
+   this account: Workers Scripts edit, plus D1 read so `cf` can resolve the
    database by name. Create the CI service token ([Preview access](#preview-access))
    and store it as the `CF_ACCESS_CLIENT_ID` and `CF_ACCESS_CLIENT_SECRET`
    secrets.
-4. **The first deploy.** `wrangler versions upload` needs a Worker that
-   exists, wrangler refuses to create one whose `secrets.required` are unset,
-   and `wrangler secret put` cannot set a secret on a Worker that does not
-   exist yet, so the first deploy carries the secret itself:
+4. **The first deploy.** `cf workers versions create` needs a Worker that
+   exists, and a secret cannot be set on a Worker that does not exist yet, so
+   the first deploy carries the secret itself:
 
    ```sh
    mise run build
-   TURNSTILE_SECRET_KEY="op://<vault>/<turnstile item>/credential" op run -- sh -c 'jq -n "{TURNSTILE_SECRET_KEY: env.TURNSTILE_SECRET_KEY}" | mise exec -- wrangler deploy --config dist/server/wrangler.json --secrets-file /dev/stdin'
+   TURNSTILE_SECRET_KEY="op://<vault>/<turnstile item>/credential" op run -- sh -c 'jq -n "{TURNSTILE_SECRET_KEY: env.TURNSTILE_SECRET_KEY}" | mise exec -- cf deploy --prebuilt --secrets-file /dev/stdin'
    ```
 
-   Later versions inherit the secret. Rotate it with
-   `mise exec -- wrangler secret put TURNSTILE_SECRET_KEY --name jseverino`,
-   which deploys a new version carrying it.
+   Later versions inherit the secret. Rotate it by running the same two
+   commands, which deploy a new version carrying the new value.
 5. **The custom domain.** A Worker custom domain cannot be attached while the
    hostname has another DNS record, so delete any record for `jseverino.com`
    first (DNS → Records). Then attach `jseverino.com` to the `jseverino`
@@ -284,18 +298,19 @@ run through `mise exec --`, which puts the lockfile's wrangler on the `PATH`.
 
 ## Worker configuration
 
-[`wrangler.jsonc`](../wrangler.jsonc) is the source of truth for the Worker: its
-name, compatibility date, bindings, asset handling and observability. Astro's
-adapter adds `main` and the assets directory at build time.
+[`cloudflare.config.ts`](../cloudflare.config.ts) is the source of truth for the Worker: its
+name (from `SITE.worker` in [`src/lib/site-config.ts`](../src/lib/site-config.ts)),
+compatibility date, bindings, asset handling and observability. Astro's adapter
+adds the entrypoint at build time.
 
 | Name | Kind | Set in | Read by |
 |---|---|---|---|
-| `DB` | D1 binding to `jseverino-contact` | `wrangler.jsonc` | [`src/lib/api/contact.ts`](../src/lib/api/contact.ts), [`src/pages/api/csp-report.ts`](../src/pages/api/csp-report.ts) |
-| `TURNSTILE_SECRET_KEY` | Worker secret | the first deploy, then `wrangler secret put` | [`src/lib/api/contact.ts`](../src/lib/api/contact.ts) |
+| `DB` | D1 binding to `jseverino-contact` | `cloudflare.config.ts` | [`src/lib/api/contact.ts`](../src/lib/api/contact.ts), [`src/pages/api/csp-report.ts`](../src/pages/api/csp-report.ts) |
+| `TURNSTILE_SECRET_KEY` | Worker secret | the first deploy, and each rotation ([Standing up the Worker](#standing-up-the-worker)) | [`src/lib/api/contact.ts`](../src/lib/api/contact.ts) |
 | `PUBLIC_TURNSTILE_SITE_KEY` | public build variable | the repository variable in [`.github/repo.json`](../.github/repo.json), which CI's `build` job reads | [`src/components/ContactForm.astro`](../src/components/ContactForm.astro) |
 
-The D1 binding carries no `database_id`: at deploy, wrangler looks the database
-up by name in the account and binds it, so the public file holds no account
+The D1 binding carries no ID: at deploy, `cf` looks the database up by name in
+the account and binds it, so the public file holds no account
 resource ID. `site contact` and `site csp` read the same name from there. The
 database holds two tables, `contact_submissions` and `csp_reports`, described
 in [Security](./Security.md#d1-schema). Their schema is
@@ -307,18 +322,22 @@ mise run d1:schema remote   # production
 mise run d1:schema local    # local, for mise run preview
 ```
 
+The task runs `cf d1 raw`, which takes a database ID. Locally that is the ID
+Miniflare gives a D1 binding that names none, `DB-jseverino`, the database
+`astro dev` and `astro preview` bind under `.cloudflare/state/`.
+
 `TURNSTILE_SECRET_KEY` never appears in the repository, the build output, or
-the public site. It is listed under `secrets.required`, so `wrangler types`
-declares it and the local runtime warns when `.env` lacks it. For local work,
+the public site. It is declared with `bindings.secret()`, so the generated
+types declare it and the local runtime reads it from `.env`. For local work,
 a gitignored `.env` holds Turnstile's test keys
 ([Development, Setup](./Development.md#setup)); `astro dev` and
 `mise run preview` read it. The build reads no other variable and no GitHub
 token.
 
-`mise run sync:worker-types` runs `wrangler types`, which writes the `Env`
-interface and the Workers runtime types for that compatibility date into
-`src/generated/worker-configuration.d.ts`. The file is gitignored: every task
-that type-checks or resolves `Env` (`checks:types`, `checks:astro`, `dev`)
-depends on that task, so the types follow every config or `workerd` change.
+The adapter's Vite plugin writes the `Env` interface and the Workers runtime
+types for that compatibility date into `.cloudflare/types/index.d.ts` whenever
+Astro loads its config: `astro sync`, `astro check`, `astro dev` and
+`astro build`. The file is gitignored, and every task that type-checks starts
+with one of those, so the types follow every config or `workerd` change.
 [`tsconfig.worker.json`](../src/tsconfig.worker.json) compiles the on-demand routes
 under them, apart from the Node and DOM program.

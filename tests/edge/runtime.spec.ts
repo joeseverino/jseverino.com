@@ -62,7 +62,7 @@ test('the contact page enforces everything but Trusted Types, which it only repo
   expect(withoutTrustedTypes(contact['content-security-policy'])).toBe(withoutTrustedTypes(home['content-security-policy']));
 });
 
-// Only `run_worker_first` in wrangler.jsonc starts the Worker, so every page
+// Only `runWorkerFirst` in cloudflare.config.ts starts the Worker, so every page
 // and asset is served from static assets, with the policy and security headers
 // from public/_headers.
 test.describe('static serving', () => {

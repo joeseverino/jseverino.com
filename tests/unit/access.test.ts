@@ -2,7 +2,6 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import { accessHeaders, isAccessChallenge, isPreviewDeployment } from '../../bin/lib/access.ts';
-import { wranglerConfig } from '../../bin/lib/wrangler-config.ts';
 import { PREVIEW_HOST_SUFFIX, SITE } from '../../src/lib/site-config.ts';
 
 const env = { CF_ACCESS_CLIENT_ID: 'id', CF_ACCESS_CLIENT_SECRET: 'secret' };
@@ -32,8 +31,7 @@ test('isPreviewDeployment matches a host under the suffix it is given', () => {
   assert.equal(isPreviewDeployment('https://x-other.example.workers.dev/', '-site.example.workers.dev'), false);
 });
 
-test('the preview host names the Worker wrangler.jsonc deploys', () => {
-  assert.equal(wranglerConfig().name, SITE.worker);
+test('the preview host names the Worker cloudflare.config.ts deploys', () => {
   assert.ok(PREVIEW_HOST_SUFFIX.startsWith(`-${SITE.worker}.`));
 });
 

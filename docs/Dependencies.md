@@ -23,14 +23,18 @@ this repository's rules, each with a `description`:
   and the Playwright image the `e2e` job runs in move together, majors included,
   since the image's browsers serve only the release of the same version.
 - Each major comes on its own, except the holds below, which are disabled.
-- Renovate's mise manager moves each mise tool, Node and npm included, across
-  `mise.toml` and `mise.lock` together.
+- Renovate's mise manager moves each mise tool, Node, npm and Renovate's own
+  validator included, across `mise.toml` and `mise.lock` together.
 - Commits go through GitHub's API, so they carry the signature the `main`
   ruleset requires. Nothing merges on its own: each pull request runs the
   required checks and is merged like any other.
 
 `mise run checks:renovate` checks a change to the file with Renovate's own
-validator, at the release the task pins.
+validator: the `npm:renovate` tool `mise.toml` pins, whose dependency graph
+mise locks under `.mise/locks/`, with the RE2 engine Renovate compiles regexes
+with in production. `mise run checks:lock` fails, offline,
+when `mise.lock` lacks a tool `mise.toml` pins or the URL and checksum a locked
+install needs, which CI's install would otherwise refuse first.
 
 ## Runtime and package manager
 
@@ -75,13 +79,16 @@ override in `package.json`.
 | Package | Bridge | Remove when |
 | :--- | :--- | :--- |
 | `typescript` | `typescript` is the alias `npm:@typescript/typescript6` and `@typescript/native` is `npm:typescript@7`: `tsc` is TypeScript 7, and `@astrojs/check`, which declares `typescript ^5.0.0 \|\| ^6.0.0` and loads the compiler API 7.0 does not ship, imports 6. | `@astrojs/check` supports TypeScript 7, or TypeScript 7.1 ships its compiler API. |
-| `wrangler`, `miniflare` | `@cloudflare/vite-plugin`, which the adapter builds and runs dev through, pins both exactly, behind wrangler's releases. `overrides` gives it `$wrangler`, the root pin, and that wrangler's `miniflare`, which Renovate moves in the same pull request. | `@cloudflare/vite-plugin` pins the root `wrangler` or a newer one. |
+| `sharp` | `miniflare` pins `sharp` exactly, behind the root release. `overrides` gives it `$sharp`, the root pin, so one copy installs. | `miniflare` pins the root `sharp` or a newer one. |
 
 ## One copy of each toolchain package
 
 The lockfile installs one copy each of `esbuild`, `sharp`, `workerd`,
-`miniflare`, and `wrangler` across Astro, Vite, and the Cloudflare adapter,
-which `checks:repo-policy` enforces. A second copy is settled by a pin, a hold
+`miniflare`, `@cloudflare/config` and `@cloudflare/build-output-utils` across
+Astro, Vite, the Cloudflare adapter and `cf`, which `checks:repo-policy`
+enforces. `cf`, the adapter and `@cloudflare/build-output-utils` move in one
+Renovate pull request, so the Build Output the adapter writes is the one `cf`
+reads. A second copy is settled by a pin, a hold
 or a bridge above, then `npm dedupe`: an update applied to an existing lock can
 leave a nested copy of a package the new versions already share. An override is
 added only for a duplicate native binary or a split `esbuild`, with a row under
