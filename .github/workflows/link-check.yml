@@ -48,7 +48,6 @@ jobs:
         with:
           install: 'false'
 
-      # Neither check imports a package, so nothing is installed for them.
       - name: Check repository documentation links
         run: mise run --no-deps links:docs --format markdown --output "$GITHUB_STEP_SUMMARY"
 
