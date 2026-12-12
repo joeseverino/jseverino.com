@@ -1,0 +1,9 @@
+#!/bin/sh
+#MISE description="Send all of production's traffic to an uploaded Worker version, annotated with its commit; `--dry-run` prints the request with no credentials"
+#USAGE flag "--version <id>" required=#true help="The version `deploy:upload` created"
+#USAGE flag "--commit <sha>" required=#true help="The commit the version is of"
+#USAGE flag "--dry-run" help="Print the request without sending it"
+set -eu
+
+body=$(node -e 'const [version_id, message] = process.argv.slice(1); console.log(JSON.stringify({ strategy: "percentage", versions: [{ version_id, percentage: 100 }], annotations: { "workers/message": message } }))' "${usage_version:?}" "${usage_commit:?}")
+exec cf workers deployments create --body "$body" ${usage_dry_run:+--dry-run}

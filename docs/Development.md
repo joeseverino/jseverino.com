@@ -109,6 +109,10 @@ failed; a failing gate prints its own fix. The gates read the committed
 checkout and never the vault, so new editorial content is synced
 (`mise run sync:content`) before it is checked. `mise run diff:build` builds
 HEAD and the working tree and reports any change to the shipped output.
+The deploy and preview workflows run their `cf` commands as the
+`deploy:upload`, `deploy:promote` and `deploy:triggers` tasks, and
+`built:deploy` runs each as a dry run on the build, which needs no
+credentials, so a pull request runs its own deploy commands before it merges.
 After a merge, `mise run deploy:verify` waits for the commit's required
 checks and then verifies the live site.
 
@@ -119,8 +123,8 @@ flowchart TB
     D --> CI
     CI -- "site artifact" --> P["preview: a version, wrapped and verified"]
     P --> M["Merge: site land"]
-    M --> MCI["ci on main's tip"] --> V["deploy: upload a version, verify it at its preview URL"]
-    V --> L["versions deploy @100%, triggers deploy, attest, dist"] --> F["mise run deploy:verify"]
+    M --> MCI["ci on main's tip"] --> V["deploy: deploy:upload, verify the version at its preview URL"]
+    V --> L["deploy:promote, deploy:triggers, attest, dist"] --> F["mise run deploy:verify"]
 
     subgraph CI ["ci on the PR, independent jobs"]
         direction LR
