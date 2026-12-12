@@ -33,3 +33,15 @@ run = "node tests/audits/check-headers.ts"
 description = "Every built page has a canonical link, og:title, an og:image the build emitted, and only valid JSON-LD"
 hide = true
 run = "node tests/audits/check-seo.ts"
+
+# The deploy:* tasks the deploy and preview workflows run, each as a dry run on this build, so a pull
+# request runs its own deploy commands before it merges. A dry run needs no credentials: cf reads
+# the Build Output and the config and stops before the API.
+["built:deploy"]
+description = "cf accepts the build for each deploy step (deploy:upload, deploy:promote, deploy:triggers) as a dry run, with no credentials"
+hide = true
+run = [
+  "mise run deploy:upload --dry-run --commit \"$(git rev-parse HEAD)\" --branch built/deploy-check",
+  "mise run deploy:promote --dry-run --commit \"$(git rev-parse HEAD)\" --version 00000000-0000-4000-8000-000000000000",
+  "mise run deploy:triggers --dry-run",
+]

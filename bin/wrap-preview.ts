@@ -15,8 +15,9 @@ import { cli } from './lib/args.ts';
 
 // What is wrong with the Build Output for the upload. `cf` reads the tree a pull request's build
 // wrote, beside the Cloudflare token: readBuildOutput, the reader `cf` itself uses, refuses a field
-// it does not know, a symlink and a malformed tree, and this refuses another Worker, a second
-// Worker, and a Container, whose upload runs Docker on the runner.
+// it does not know, a symlink and a malformed tree; `cf` refuses a module path outside the
+// bundle before reading it; and this refuses another Worker, a second Worker, and a Container,
+// whose upload runs Docker on the runner.
 export async function buildOutputProblems(root: string): Promise<string[]> {
   const { workers, containers } = await readBuildOutput(root);
   return [

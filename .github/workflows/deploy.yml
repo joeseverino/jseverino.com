@@ -118,7 +118,7 @@ jobs:
         id: upload
         run: |
           set -euo pipefail
-          cf workers versions create --prebuilt --tag "${SHA:0:12}" --message "$SHA"
+          mise run deploy:upload --commit "$SHA"
           jq -r 'select(.type == "version-upload") | "version=\(.version_id)", "url=\(.preview_url // error("no preview URL; are preview URLs on?"))"' \
             "$WRANGLER_OUTPUT_FILE_PATH" >> "$GITHUB_OUTPUT"
         env:
@@ -145,19 +145,14 @@ jobs:
           CF_ACCESS_CLIENT_SECRET: ${{ secrets.CF_ACCESS_CLIENT_SECRET }}
 
       - name: Deploy the version
-        run: |
-          set -euo pipefail
-          cf workers deployments create --body "$(jq -cn --arg version "$VERSION" --arg message "$SHA" \
-            '{strategy: "percentage", versions: [{version_id: $version, percentage: 100}], annotations: {"workers/message": $message}}')"
+        run: mise run deploy:promote --version "$VERSION" --commit "$SHA"
         env:
           VERSION: ${{ steps.upload.outputs.version }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
 
-      # Versions carry no triggers, so this applies the config's workersDev and previewUrls.
-      # The config declares no routes, domains or crons, which leaves the custom domain as it is.
       - name: Apply the triggers
-        run: cf workers triggers deploy --prebuilt
+        run: mise run deploy:triggers
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}

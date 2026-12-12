@@ -103,7 +103,7 @@ this route's guards:
 flowchart TB
     PR["Pull request: ci passes"] --> Art["The site artifact ci gated"]
     Art --> Wrap["mise run preview:wrap (sitedrift viewer, CSP filled again)"]
-    Wrap --> Up["cf workers versions create, with the branch alias"]
+    Wrap --> Up["mise run deploy:upload, with the branch alias"]
     Up --> Verify["deploy-verify --origin --preview"]
     Verify ==> Shell["Review shell at / on the preview URL, behind Access"]
     Shell --> Dev["DEV: the branch preview"]

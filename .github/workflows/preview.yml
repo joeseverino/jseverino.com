@@ -88,10 +88,7 @@ jobs:
         id: upload
         run: |
           set -euo pipefail
-          # The alias is a DNS label in front of the Worker's name: the branch in lowercase
-          # letters, digits and single hyphens, short enough for the 63-character label.
-          alias=$(printf '%s' "$BRANCH" | tr '[:upper:]' '[:lower:]' | tr -cs 'a-z0-9' '-' | cut -c 1-40 | sed 's/^-*//; s/-*$//')
-          cf workers versions create --prebuilt --tag "${SHA:0:12}" --message "$SHA" ${alias:+--preview-alias "$alias"}
+          mise run deploy:upload --commit "$SHA" --branch "$BRANCH"
           jq -r 'select(.type == "version-upload") | "url=\(.preview_url // error("no preview URL; are preview URLs on?"))", "alias=\(.preview_alias_url // "")"' \
             "$WRANGLER_OUTPUT_FILE_PATH" >> "$GITHUB_OUTPUT"
         env:

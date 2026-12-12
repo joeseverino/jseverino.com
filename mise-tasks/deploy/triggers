@@ -1,0 +1,7 @@
+#!/bin/sh
+#MISE description="Apply the build's triggers: versions carry none, so this applies `cloudflare.config.ts`'s workersDev and previewUrls; `--dry-run` checks them with no credentials"
+#USAGE flag "--dry-run" help="Run cf's checks without applying the triggers"
+set -eu
+
+# The config declares no routes, domains or crons, which leaves the custom domain as it is.
+exec cf workers triggers deploy --prebuilt ${usage_dry_run:+--dry-run}

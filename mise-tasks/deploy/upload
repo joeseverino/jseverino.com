@@ -1,0 +1,15 @@
+#!/bin/sh
+#MISE description="Upload the build in `.cloudflare/output/` as a Worker version tagged with its commit, under a branch's preview alias when given one; `--dry-run` checks it with no credentials"
+#USAGE flag "--commit <sha>" required=#true help="The commit the build is of: the version's message, and its tag in short form"
+#USAGE flag "--branch <branch>" help="A pull request's branch, which names the version's preview alias"
+#USAGE flag "--dry-run" help="Run cf's checks on the build without uploading"
+set -eu
+
+# The alias is a DNS label in front of the Worker's name: the branch in lowercase letters, digits
+# and single hyphens, short enough for the 63-character label.
+alias=$(printf '%s' "${usage_branch-}" | tr '[:upper:]' '[:lower:]' | tr -cs 'a-z0-9' '-' | cut -c 1-40 | sed 's/^-*//; s/-*$//')
+tag=$(printf '%s' "${usage_commit:?}" | cut -c 1-12)
+
+# cf writes the version-upload record (its ID and preview URLs) to WRANGLER_OUTPUT_FILE_PATH.
+exec cf workers versions create --prebuilt --tag "$tag" --message "$usage_commit" \
+  ${alias:+--preview-alias "$alias"} ${usage_dry_run:+--dry-run}

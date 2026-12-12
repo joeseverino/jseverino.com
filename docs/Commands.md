@@ -227,6 +227,40 @@ Apply `cloudflare/d1.sql` to the D1 database bound as `DB`: `local` (the one `mi
 
   **Choices:** `local`, `remote`
 
+## `deploy:promote`
+
+Send all of production's traffic to an uploaded Worker version, annotated with its commit; `--dry-run` prints the request with no credentials
+
+
+- **Usage:** `deploy:promote <FLAGS>`
+
+### Flags
+- **`--version <id>`** — The version `deploy:upload` created
+- **`--commit <sha>`** — The commit the version is of
+- **`--dry-run`** — Print the request without sending it
+
+## `deploy:triggers`
+
+Apply the build's triggers: versions carry none, so this applies `cloudflare.config.ts`'s workersDev and previewUrls; `--dry-run` checks them with no credentials
+
+
+- **Usage:** `deploy:triggers [--dry-run]`
+
+### Flags
+- **`--dry-run`** — Run cf's checks without applying the triggers
+
+## `deploy:upload`
+
+Upload the build in `.cloudflare/output/` as a Worker version tagged with its commit, under a branch's preview alias when given one; `--dry-run` checks it with no credentials
+
+
+- **Usage:** `deploy:upload <FLAGS>`
+
+### Flags
+- **`--commit <sha>`** — The commit the build is of: the version's message, and its tag in short form
+- **`--branch <branch>`** — A pull request's branch, which names the version's preview alias
+- **`--dry-run`** — Run cf's checks on the build without uploading
+
 ## `deploy:verify`
 
 - **Usage:** `deploy:verify`
