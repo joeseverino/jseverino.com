@@ -69,20 +69,25 @@ const isOwned = <R extends Rule>(desired: DesiredState, rule: R): rule is R & Ow
   typeof rule.ref === 'string' && rule.ref.startsWith(`${desired.owner}-`);
 const describe = (desired: DesiredState, text: string): string => `[${desired.owner}] ${text}`;
 
-function firewallRule(desired: DesiredState, rule: FirewallRuleSpec): OwnedRule {
+function ownedRule(desired: DesiredState, rule: FirewallRuleSpec, expression: string): OwnedRule {
   return {
     ref: ownedRef(desired, rule.id),
     description: describe(desired, rule.description),
-    expression: rule.expression,
+    expression,
     action: rule.action,
     enabled: true,
   };
 }
 
+// Other applications share the zone, so every custom rule matches only the site's hosts.
+const firewallRule = (desired: DesiredState, rule: FirewallRuleSpec): OwnedRule =>
+  ownedRule(desired, rule, `(http.host in {${desired.hosts.map((host) => `"${host}"`).join(' ')}} and (${rule.expression}))`);
+
+// Matches by path on every proxied host: on the Free plan a rate-limit expression cannot read http.host.
 function rateLimitRule(desired: DesiredState): OwnedRule {
   const rule = desired.rateLimit;
   return {
-    ...firewallRule(desired, rule),
+    ...ownedRule(desired, rule, rule.expression),
     ratelimit: {
       characteristics: rule.characteristics,
       period: rule.period,

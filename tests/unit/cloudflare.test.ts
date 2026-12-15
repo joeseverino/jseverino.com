@@ -25,6 +25,7 @@ const DESIRED_FIELDS = {
   $schema: true,
   zone: true,
   owner: true,
+  hosts: true,
   settings: true,
   hsts: true,
   dnssec: true,
@@ -214,7 +215,15 @@ describe('apply --yes', () => {
       firewall.find((rule) => rule.ref === incident?.ref),
       incident,
     );
-    assert.deepEqual(firewall.map((rule) => rule.ref).sort(), ['incident-2026-09', ...desired.firewall.map((rule) => `jseverino-com-${rule.id}`)].sort());
+    const hosts = desired.hosts.map((host) => `"${host}"`).join(' ');
+    assert.deepEqual(
+      firewall.map((rule) => [rule.ref, rule.expression]).sort(),
+      [
+        [incident?.ref, incident?.expression],
+        ...desired.firewall.map((rule) => [`jseverino-com-${rule.id}`, `(http.host in {${hosts}} and (${rule.expression}))`]),
+      ].sort(),
+      "every owned rule matches only the site's hosts",
+    );
     assert.equal(fake.state.settings.browser_cache_ttl?.value, 0);
     assert.deepEqual(
       Object.fromEntries(Object.entries(fake.state.botManagement).filter(([key]) => key in desired.botManagement || key.endsWith('_protection'))),

@@ -8,6 +8,7 @@
   "required": [
     "zone",
     "owner",
+    "hosts",
     "settings",
     "hsts",
     "dnssec",
@@ -26,6 +27,13 @@
       "description": "Ownership tag. Rules whose ref starts with '<owner>-' belong to this file; apply never edits or deletes any other rule.",
       "type": "string",
       "pattern": "^[a-z0-9][a-z0-9-]*$"
+    },
+    "hosts": {
+      "description": "The site's hostnames. Every firewall rule is sent as (http.host in {<hosts>} and (<expression>)), so no rule reaches another application in the zone.",
+      "type": "array",
+      "items": { "type": "string", "pattern": "^[a-z0-9.-]+\\.[a-z]+$" },
+      "minItems": 1,
+      "uniqueItems": true
     },
     "settings": {
       "description": "Zone settings by API setting id (PATCH /zones/:zone/settings/:id).",
@@ -107,13 +115,13 @@
       }
     },
     "firewall": {
-      "description": "WAF custom rules (phase http_request_firewall_custom). At most 5 including rules made in the dashboard, which check counts; keep one free for incidents.",
+      "description": "WAF custom rules (phase http_request_firewall_custom), each limited to hosts. At most 5 including rules made in the dashboard, which check counts; keep one free for incidents.",
       "type": "array",
       "maxItems": 4,
       "items": { "$ref": "#/$defs/rule" }
     },
     "rateLimit": {
-      "description": "The one rate-limiting rule (phase http_ratelimit): path and verified-bot fields, per IP and colo, 10 s period and block.",
+      "description": "The zone's one rate-limiting rule (phase http_ratelimit): per IP and colo, 10 s period and block. The Free plan allows only path and verified-bot fields here, so it cannot name a host and matches its path on every proxied hostname in the zone.",
       "type": "object",
       "additionalProperties": false,
       "required": ["id", "description", "expression", "action", "characteristics", "period", "requests_per_period", "mitigation_timeout"],
@@ -174,7 +182,7 @@
       "properties": {
         "id": { "$ref": "#/$defs/id" },
         "description": { "type": "string", "minLength": 1 },
-        "expression": { "type": "string", "minLength": 1 },
+        "expression": { "description": "What the rule matches on the hosts; it names no host.", "type": "string", "minLength": 1 },
         "action": { "enum": ["block", "managed_challenge"] }
       }
     }
