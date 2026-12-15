@@ -111,6 +111,7 @@ export interface Rule {
   expression?: string;
   action?: string;
   enabled?: boolean;
+  action_parameters?: { phases: string[] };
   ratelimit?: {
     characteristics: string[];
     period: number;

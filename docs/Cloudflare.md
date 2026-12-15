@@ -56,8 +56,8 @@ the built `_headers` has a leftover placeholder, lists a path twice, lacks a
 
 | Feature | Limit | Used |
 |---|---|---|
-| WAF custom rules | 5, no regex | 2 here, 2 made in the dashboard; one stays free for an incident |
-| Rate-limiting rules | 1 per zone; path and verified-bot fields only, so no host; per IP; 10 s period; 10 s block | 1: `/api/*`, 15 requests per 10 s, on every proxied hostname in the zone |
+| WAF custom rules | 5, no regex | 5 of 5: 2 here, 1 derived to scope the rate limit, 2 made in the dashboard; none spare for an incident |
+| Rate-limiting rules | 1 per zone; path and verified-bot fields only, so no host; per IP; 10 s period; 10 s block | 1: `/api/*`, 15 requests per 10 s, on the site's hostnames only |
 | API Shield schema validation | Block is the only action | Block on `POST /api/contact` |
 | Workers Rate Limiting binding | available to the Worker | unused: the contact and report handlers count in D1 |
 
@@ -113,13 +113,19 @@ Other applications share the zone, so no rule may match beyond the site.
 | `api-request` | anything but `POST` under `/api/`; `/api/contact` without `application/json`; `/api/csp-report` without `application/csp-report`, `application/reports+json`, or `application/json` (a `; charset` suffix is fine) |
 | `sitedrift-production` | `/__sitedrift*` (the route already 404s in production; this stops it at the edge) |
 
-`cloudflare check` reports the custom rules in use, dashboard rules included,
-against the platform limit as `rule budget`.
-
 The rate limit (`rateLimit`, `api-rate`) is the zone's single rate-limiting
 rule. On the Free plan its expression may use only path and verified-bot
-fields, so it cannot name a host: it counts `/api/*` requests on every proxied
-hostname in the zone.
+fields, so it cannot name a host. Apply therefore derives one more custom rule
+from `hosts`, `api-rate-hosts`: a skip of the `http_ratelimit` phase for
+`(not http.host in {<hosts>})`, so the rate limit counts `/api/*` only on the
+site's hostnames. It is never written in `zone.json`, and `firewall` accepts
+no skip action, so no declared rule can skip anything.
+
+`cloudflare check` reports the custom rules in use, dashboard rules and the
+derived rule included, against the platform limit as `rule budget`. The zone
+uses all 5, so an incident has no free slot: free one by deleting a rule made
+in the dashboard, or block addresses with IP Access Rules, a separate product
+that does not count against this limit.
 
 ## API Shield
 

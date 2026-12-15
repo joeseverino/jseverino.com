@@ -69,7 +69,7 @@ const isOwned = <R extends Rule>(desired: DesiredState, rule: R): rule is R & Ow
   typeof rule.ref === 'string' && rule.ref.startsWith(`${desired.owner}-`);
 const describe = (desired: DesiredState, text: string): string => `[${desired.owner}] ${text}`;
 
-function ownedRule(desired: DesiredState, rule: FirewallRuleSpec, expression: string): OwnedRule {
+function ownedRule(desired: DesiredState, rule: Pick<FirewallRuleSpec, 'id' | 'description'> & { action: string }, expression: string): OwnedRule {
   return {
     ref: ownedRef(desired, rule.id),
     description: describe(desired, rule.description),
@@ -79,11 +79,25 @@ function ownedRule(desired: DesiredState, rule: FirewallRuleSpec, expression: st
   };
 }
 
-// Other applications share the zone, so every custom rule matches only the site's hosts.
-const firewallRule = (desired: DesiredState, rule: FirewallRuleSpec): OwnedRule =>
-  ownedRule(desired, rule, `(http.host in {${desired.hosts.map((host) => `"${host}"`).join(' ')}} and (${rule.expression}))`);
+// Other applications share the zone, so every owned rule reaches only the site's hosts, named here alone.
+const onHosts = (desired: DesiredState): string => `http.host in {${desired.hosts.map((host) => `"${host}"`).join(' ')}}`;
 
-// Matches by path on every proxied host: on the Free plan a rate-limit expression cannot read http.host.
+const firewallRule = (desired: DesiredState, rule: FirewallRuleSpec): OwnedRule => ownedRule(desired, rule, `(${onHosts(desired)} and (${rule.expression}))`);
+
+// On the Free plan a rate-limit expression reads only path and verified-bot fields, so the
+// rate limit is held to the site's hosts by this custom rule, which skips its phase for every
+// other host. It is derived from hosts, never declared, so no rule in zone.json can skip anything.
+const rateLimitScopeRule = (desired: DesiredState): OwnedRule => ({
+  ...ownedRule(
+    desired,
+    { id: `${desired.rateLimit.id}-hosts`, description: "The rate limit counts only the site's hosts", action: 'skip' },
+    `(not ${onHosts(desired)})`,
+  ),
+  action_parameters: { phases: [RATELIMIT_PHASE] },
+});
+
+const firewallRules = (desired: DesiredState): OwnedRule[] => [...desired.firewall.map((rule) => firewallRule(desired, rule)), rateLimitScopeRule(desired)];
+
 function rateLimitRule(desired: DesiredState): OwnedRule {
   const rule = desired.rateLimit;
   return {
@@ -97,14 +111,19 @@ function rateLimitRule(desired: DesiredState): OwnedRule {
   };
 }
 
-// The fields a rule is compared on: what this file sets, nothing the API adds.
-const RULE_FIELDS = ['description', 'expression', 'action', 'enabled', 'ratelimit'] as const;
+// The fields a rule is compared on: what this file sets, nothing the API adds (a skip rule's
+// logging, every rule's version and last_updated).
+const RULE_FIELDS = ['description', 'expression', 'action', 'enabled', 'action_parameters', 'ratelimit'] as const;
+const NESTED_FIELDS: Partial<Record<(typeof RULE_FIELDS)[number], string[]>> = {
+  action_parameters: ['phases'],
+  ratelimit: ['characteristics', 'period', 'requests_per_period', 'mitigation_timeout'],
+};
 const ruleView = (rule: Rule): Record<string, unknown> =>
   Object.fromEntries(
-    RULE_FIELDS.filter((key) => rule[key] !== undefined).map((key) => [
-      key,
-      key === 'ratelimit' ? pick(rule.ratelimit, ['characteristics', 'period', 'requests_per_period', 'mitigation_timeout']) : rule[key],
-    ]),
+    RULE_FIELDS.filter((key) => rule[key] !== undefined).map((key) => {
+      const nested = NESTED_FIELDS[key];
+      return [key, nested ? pick(rule[key], nested) : rule[key]];
+    }),
   );
 
 // One phase entrypoint: create, update, or delete the owned rules; leave the
@@ -210,9 +229,9 @@ function putItem(area: string, name: string, want: Record<string, unknown>, live
 }
 
 // Dashboard rules count against the limit, so the check is on the phase's total.
-function firewallBudgetItem(desired: DesiredState, live: LiveState): Item {
+function firewallBudgetItem(desired: DesiredState, live: LiveState, owned: number): Item {
   const others = (live.firewall?.rules ?? []).filter((rule) => !isOwned(desired, rule)).length;
-  const total = others + desired.firewall.length;
+  const total = others + owned;
   return item(
     'waf',
     'rule budget',
@@ -220,7 +239,7 @@ function firewallBudgetItem(desired: DesiredState, live: LiveState): Item {
     `${total} after apply`,
     total > FIREWALL_LIMIT ? 'manual' : 'ok',
     [],
-    total > FIREWALL_LIMIT ? `${others} dashboard rules plus ${desired.firewall.length} in zone.json; remove one` : '',
+    total > FIREWALL_LIMIT ? `${others} dashboard rules plus ${owned} from zone.json; remove one` : '',
   );
 }
 
@@ -396,19 +415,14 @@ function turnstileItem(desired: DesiredState, live: LiveState): Item {
 }
 
 function diff(desired: DesiredState, live: LiveState, openapi: string): Item[] {
+  const firewall = firewallRules(desired);
   return [
     ...settingsItems(desired, live),
     putItem('bot-management', 'bot_management', desired.botManagement, live.botManagement, BOT_MANAGEMENT_KEPT),
     putItem('client-side-security', 'page_shield', desired.pageShield, live.pageShield),
     dnssecItem(desired, live),
-    ...rulesetItems(
-      desired,
-      'waf',
-      FIREWALL_PHASE,
-      live.firewall,
-      desired.firewall.map((rule) => firewallRule(desired, rule)),
-    ),
-    firewallBudgetItem(desired, live),
+    ...rulesetItems(desired, 'waf', FIREWALL_PHASE, live.firewall, firewall),
+    firewallBudgetItem(desired, live, firewall.length),
     ...rulesetItems(desired, 'ratelimit', RATELIMIT_PHASE, live.ratelimit, [rateLimitRule(desired)]),
     previewAccessItem(desired, live),
     ...schemaValidationItems(desired, live, openapi),

@@ -115,13 +115,13 @@
       }
     },
     "firewall": {
-      "description": "WAF custom rules (phase http_request_firewall_custom), each limited to hosts. At most 5 including rules made in the dashboard, which check counts; keep one free for incidents.",
+      "description": "WAF custom rules (phase http_request_firewall_custom), each limited to hosts. The phase holds at most 5: these, the rule apply derives to hold rateLimit to hosts, and rules made in the dashboard, all counted by check.",
       "type": "array",
       "maxItems": 4,
       "items": { "$ref": "#/$defs/rule" }
     },
     "rateLimit": {
-      "description": "The zone's one rate-limiting rule (phase http_ratelimit): per IP and colo, 10 s period and block. The Free plan allows only path and verified-bot fields here, so it cannot name a host and matches its path on every proxied hostname in the zone.",
+      "description": "The zone's one rate-limiting rule (phase http_ratelimit): per IP and colo, 10 s period and block. The Free plan allows only path and verified-bot fields here, so it cannot name a host; apply adds a custom rule that skips this phase on every host outside hosts.",
       "type": "object",
       "additionalProperties": false,
       "required": ["id", "description", "expression", "action", "characteristics", "period", "requests_per_period", "mitigation_timeout"],

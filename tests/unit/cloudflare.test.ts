@@ -55,7 +55,7 @@ describe('cloudflare/zone.json', () => {
     load: () => loadDesired<DesiredState>(fromRoot('cloudflare/zone.json'), fromRoot('cloudflare/zone.schema.json')),
   });
 
-  test('the schema keeps one custom rule free and rejects unknown settings', () => {
+  test('the schema leaves a custom rule for the derived rate-limit scope and rejects unknown settings', () => {
     const fifth = { ...desired, firewall: Array.from({ length: 5 }, () => desired.firewall[0]) };
     assert.ok(validate(schema, fifth).some((problem: string) => problem.includes('more than 4 items')));
     const extra = { ...desired, settings: { ...desired.settings, polish: 'lossy' } };
@@ -108,7 +108,7 @@ describe('check', () => {
     const { report } = await checkJson(createCloudflareFake(crowded, TOKEN));
     const budget = report.items.find((entry: { name: string }) => entry.name === 'rule budget');
     assert.equal(budget.status, 'manual');
-    assert.match(budget.note, /4 dashboard rules plus 2 in zone\.json/);
+    assert.match(budget.note, /4 dashboard rules plus 3 from zone\.json/);
   });
 
   test('previews without an Access app on their wildcard are a manual item', async () => {
@@ -221,6 +221,7 @@ describe('apply --yes', () => {
       [
         [incident?.ref, incident?.expression],
         ...desired.firewall.map((rule) => [`jseverino-com-${rule.id}`, `(http.host in {${hosts}} and (${rule.expression}))`]),
+        [`jseverino-com-${desired.rateLimit.id}-hosts`, `(not http.host in {${hosts}})`],
       ].sort(),
       "every owned rule matches only the site's hosts",
     );
@@ -245,12 +246,65 @@ describe('apply --yes', () => {
     await shared.reapplyIsNoOp(fake);
   });
 
+  test('holds the rate limit to the hosts with one derived skip rule, leaving the rate limit as it is', async () => {
+    // A zone already converged on everything but the skip rule, with two dashboard rules.
+    const converged = createCloudflareFake(seed, TOKEN);
+    await run(converged, 'apply', '--yes');
+    const live = structuredClone(converged.state);
+    const phase = live.rulesets['zones/http_request_firewall_custom'];
+    assert.ok(phase);
+    phase.rules = phase.rules.filter((rule) => rule.action !== 'skip');
+    phase.rules.push({
+      id: 'rule-dashboard',
+      ref: 'dashboard',
+      description: 'Made in the dashboard',
+      expression: '(ip.src eq 192.0.2.2)',
+      action: 'block',
+      enabled: true,
+    });
+    const fake = createCloudflareFake(live, TOKEN);
+
+    const budget = (await checkJson(fake)).report.items.find((entry: { name: string }) => entry.name === 'rule budget');
+    assert.deepEqual([budget.status, budget.have], ['ok', '5 after apply'], 'the derived rule counts against the limit');
+
+    const { output } = await run(fake, 'plan', '--json');
+    assert.deepEqual(JSON.parse(output).calls, [
+      {
+        method: 'POST',
+        path: `/zones/:zone/rulesets/${phase.id}/rules`,
+        body: {
+          ref: 'jseverino-com-api-rate-hosts',
+          description: "[jseverino-com] The rate limit counts only the site's hosts",
+          expression: '(not http.host in {"jseverino.com" "www.jseverino.com"})',
+          action: 'skip',
+          enabled: true,
+          action_parameters: { phases: ['http_ratelimit'] },
+        },
+      },
+    ]);
+
+    await run(fake, 'apply', '--yes');
+    assert.deepEqual(fake.state.rulesets['zones/http_ratelimit'], live.rulesets['zones/http_ratelimit'], 'the rate-limit rule is not touched');
+    // The API stores a skip rule with fields apply never sends; they are not drift.
+    const stored = fake.state.rulesets['zones/http_request_firewall_custom']?.rules.find((rule) => rule.action === 'skip');
+    assert.ok(stored);
+    Object.assign(stored, { logging: { enabled: true }, version: '1', last_updated: '2026-01-01T00:00:00Z' });
+    await shared.reapplyIsNoOp(fake);
+    stored.action_parameters = { phases: ['http_request_sbfm'] };
+    const replan = JSON.parse((await run(fake, 'plan', '--json')).output).calls;
+    assert.deepEqual(
+      replan.map((call: { method: string; path: string }) => `${call.method} ${call.path}`),
+      [`PATCH /zones/:zone/rulesets/${phase.id}/rules/${stored.id}`],
+      'a skip of another phase is drift',
+    );
+  });
+
   test('creates a missing firewall entrypoint whole', async () => {
     const fake = createCloudflareFake({ ...seed, rulesets: {} }, TOKEN);
     await run(fake, 'apply', '--yes');
     const puts = fake.writes().filter((call) => call.path.endsWith('/phases/http_request_firewall_custom/entrypoint'));
     assert.equal(puts.length, 1);
-    assert.equal((puts[0]?.body as { rules: unknown[] } | undefined)?.rules.length, desired.firewall.length);
+    assert.equal((puts[0]?.body as { rules: unknown[] } | undefined)?.rules.length, desired.firewall.length + 1);
   });
 
   test('a token without edit rights fails loudly without printing it', async () => {
