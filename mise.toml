@@ -95,7 +95,7 @@ depends = ["packages"]
 # A tool only one gate or task runs is lazy, installed on its first run; one
 # the registry does not describe names the commands that install it (lazy_bins).
 [tools]
-node = "26.15.0"
+node = "26.15.1"
 # npm installs as its own tool, never the one Node bundles; Renovate's npm
 # manager writes package-lock.json with this release.
 npm = "12.2.3"
