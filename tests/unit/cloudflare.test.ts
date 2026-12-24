@@ -163,15 +163,10 @@ describe('check', () => {
 
   // Token IP filters list IPv4 addresses; the zone tool and the D1 reads share this client.
   test('loading the client resolves IPv4 addresses first', async () => {
-    const original = dns.getDefaultResultOrder();
-    try {
-      dns.setDefaultResultOrder('verbatim');
-      // A query makes a fresh module instance, so its top level runs again.
-      await import(new URL('../../bin/lib/cloudflare.ts?fresh', import.meta.url).href);
-      assert.equal(dns.getDefaultResultOrder(), 'ipv4first');
-    } finally {
-      dns.setDefaultResultOrder(original);
-    }
+    dns.setDefaultResultOrder('verbatim');
+    // A query makes a fresh module instance, so its top level runs again.
+    await import(new URL('../../bin/lib/cloudflare.ts?fresh', import.meta.url).href);
+    assert.equal(dns.getDefaultResultOrder(), 'ipv4first');
   });
 
   test('a missing token stops before any request', () => shared.missingTokenStops(createCloudflareFake(seed, TOKEN), /CLOUDFLARE_API_TOKEN/));

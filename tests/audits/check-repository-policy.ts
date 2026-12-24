@@ -1,12 +1,14 @@
 import fs from 'node:fs';
 import { createRequire } from 'node:module';
 import path from 'node:path';
-import { load } from 'js-yaml';
 import { trackedFiles } from '../../bin/lib/git.ts';
+import { miseConfig } from '../../bin/lib/mise.ts';
 import { runSync } from '../../bin/lib/run.ts';
 import cloudflareConfig from '../../cloudflare.config.ts';
+import { readJson } from '../../src/lib/json.ts';
 import { siteRoot as root } from '../../src/lib/site-root.ts';
-import { abort, finish, type Problem } from './lib.ts';
+import { readYaml } from '../yaml.ts';
+import { finish, type Problem } from './lib.ts';
 
 // Type errors get fixed. Biome refuses an explicit `any` and `@ts-ignore` (noExplicitAny,
 // noTsIgnore), .astro files included, and has no rule for the other two escapes: `@ts-nocheck`,
@@ -36,10 +38,7 @@ if (import.meta.main) {
 
   // mise.toml is the one Node and npm pin. Node's major.minor must match it; patch drift is allowed
   // so a Node security patch doesn't block every gate until the pin is bumped.
-  const pin = (tool: string): string =>
-    new RegExp(`^${tool} = "(\\d+\\.\\d+\\.\\d+)"$`, 'm').exec(read('mise.toml'))?.[1] ??
-    abort('repository policy', `mise.toml pins no exact ${tool} = "x.y.z"`, `fix: pin ${tool} in mise.toml as ${tool} = "x.y.z"`);
-  const expectedNode = pin('node');
+  const expectedNode = miseConfig('tools.node');
   const actualNode = process.versions.node;
   const majorMinor = (version: string): string => version.split('.').slice(0, 2).join('.');
   if (majorMinor(actualNode) !== majorMinor(expectedNode)) {
@@ -50,18 +49,18 @@ if (import.meta.main) {
   }
 
   // Every command is a mise task, so npm scripts would be a second, ungated entry point.
-  const packageJson: { scripts?: Record<string, string> } = JSON.parse(read('package.json'));
+  const packageJson = readJson<{ scripts?: Record<string, string> }>(path.join(root, 'package.json'));
   if (packageJson.scripts) fail('package.json declares scripts; every command is a mise task', 'move each script to a mise task, then delete scripts');
 
   // The npm on PATH is mise.toml's release exactly, never the one Node bundles.
-  const expectedNpm = pin('npm');
+  const expectedNpm = miseConfig('tools.npm');
   const npmVersion = runSync('npm', ['--version'], { cwd: root });
   if (npmVersion !== expectedNpm)
     fail(`npm ${npmVersion} is on PATH; mise.toml pins npm ${expectedNpm}`, 'run the gate through mise run, which puts the pinned npm on PATH');
 
   // A second copy of a native binary or of the Workers toolchain is a package two
   // dependents disagree on; docs/Dependencies.md says which pin, hold or bridge settles it.
-  const lock: { packages: Record<string, unknown> } = JSON.parse(read('package-lock.json'));
+  const lock = readJson<{ packages: Record<string, unknown> }>(path.join(root, 'package-lock.json'));
   for (const name of ['esbuild', 'sharp', 'workerd', 'miniflare', '@cloudflare/config', '@cloudflare/build-output-utils']) {
     const copies = Object.keys(lock.packages).filter((key) => key === `node_modules/${name}` || key.endsWith(`/node_modules/${name}`));
     if (copies.length > 1) {
@@ -158,7 +157,7 @@ if (import.meta.main) {
   // mise.toml's release.
   type Env = { env?: Record<string, unknown> };
   for (const file of tracked.filter((name) => /^\.github\/workflows\/[^/]+\.ya?ml$/.test(name))) {
-    const { env: workflowEnv = {}, jobs = {} } = load(read(file)) as Env & { jobs?: Record<string, Env> };
+    const { env: workflowEnv = {}, jobs = {} } = readYaml<Env & { jobs?: Record<string, Env> }>(file);
     for (const [name, job] of Object.entries(jobs)) {
       const enabled = String(job.env?.MISE_ENABLE_TOOLS ?? workflowEnv.MISE_ENABLE_TOOLS ?? '').split(',');
       if (enabled.includes('node') && !enabled.includes('npm')) {

@@ -9,6 +9,9 @@ export interface MiseTask {
   description: string;
 }
 
+// A value mise.toml declares, by its dotted key.
+export const miseConfig = (key: string): string => runSync('mise', ['config', 'get', '-f', path.join(siteRoot, 'mise.toml'), key]);
+
 // The tasks `mise tasks` lists; `hidden` adds the gates, which a doc may name as `mise run <gate>`.
 export function miseTasks({ hidden = false } = {}): MiseTask[] {
   return JSON.parse(runSync('mise', ['tasks', 'ls', '--json', ...(hidden ? ['--hidden'] : [])], { cwd: siteRoot })) as MiseTask[];

@@ -5,7 +5,7 @@ import { cacheRuleFindings, contactRefusalFindings, cspFindings, inlineHashFindi
 import { SITE_ORIGIN } from '../../src/lib/site-config.ts';
 import { siteRoot } from '../../src/lib/site-root.ts';
 import { expect, test } from '../playwright/helpers/test.ts';
-import { anyWriteup } from '../playwright/helpers/writeups.ts';
+import { WRITEUP } from '../playwright/helpers/writeups.ts';
 
 // Every assertion here is against the Cloudflare runtime serving the built
 // output (see tests/playwright.edge.config.ts). The expectations are the functions
@@ -20,7 +20,7 @@ function firstFile(dir: string, matches: (name: string) => boolean): string {
   return `/${dir}/${hit}`;
 }
 
-const htmlPaths = ['/', '/contact/', anyWriteup()];
+const htmlPaths = ['/', '/contact/', WRITEUP.path];
 
 for (const pathname of htmlPaths) {
   test(`${pathname} carries the CSP and the static security headers`, async ({ request }) => {

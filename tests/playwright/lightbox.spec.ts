@@ -1,11 +1,9 @@
 import { expect, type Page, test } from './helpers/test.ts';
-import { imageHeavyWriteup } from './helpers/writeups.ts';
-
-const WRITEUP = imageHeavyWriteup();
+import { ILLUSTRATED } from './helpers/writeups.ts';
 
 async function openFigurePage(page: Page) {
-  await page.goto(WRITEUP);
-  return { trigger: page.getByRole('button', { name: /^Open image/ }).first(), dialog: page.getByRole('dialog', { name: 'Image viewer' }) };
+  await page.goto(ILLUSTRATED.path);
+  return { trigger: page.getByRole('button', { name: ILLUSTRATED.image }), dialog: page.getByRole('dialog', { name: 'Image viewer' }) };
 }
 
 async function openWithPointer(page: Page) {

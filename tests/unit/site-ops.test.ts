@@ -12,6 +12,7 @@ import {
   type SiteOpsConfig,
   SiteOpsError,
 } from '../../bin/site/site-ops.ts';
+import { createD1Sqlite } from './helpers/d1-sqlite.ts';
 import { tempDir, write } from './helpers/fs.ts';
 
 function config(overrides: Partial<SiteOpsConfig> = {}): SiteOpsConfig {
@@ -44,37 +45,34 @@ interface Sent {
   body: { sql: string; params: unknown[] } | undefined;
 }
 let sent: Sent[] = [];
-let queryReply: (body: { sql: string; params: unknown[] }) => object[] = () => [];
+let db: ReturnType<typeof createD1Sqlite>;
 
-// Cloudflare's D1 API: the list endpoint finds the database by name, the query endpoint takes { sql, params }.
-const d1Fetch = (async (url: string | URL | Request, init?: RequestInit) => {
+// Cloudflare's D1 API over the real schema: the list endpoint finds the database by name, the
+// query endpoint takes { sql, params }.
+const d1Fetch: typeof fetch = async (url, init) => {
   const body = typeof init?.body === 'string' ? JSON.parse(init.body) : undefined;
   sent.push({ method: String(init?.method), url: String(url), auth: new Headers(init?.headers).get('authorization'), body });
-  const envelope = (result: unknown) => new Response(JSON.stringify({ success: true, errors: [], result }), { status: 200 });
+  const envelope = (result: unknown) => Response.json({ success: true, errors: [], result });
   if (String(url).includes('/d1/database?')) return envelope([{ uuid: 'db-uuid', name: 'jseverino-contact' }]);
-  return envelope([{ success: true, results: queryReply(body), meta: {} }]);
-}) as typeof fetch;
+  return envelope([{ success: true, results: db.all(body.sql, body.params), meta: {} }]);
+};
 
 const reader = (overrides: Partial<SiteOpsConfig> = {}) => config({ token: 'tok', accountId: 'acct', fetch: d1Fetch, ...overrides });
 const last = (): Sent => sent.at(-1) as Sent;
 beforeEach(() => {
   sent = [];
-  queryReply = () => [];
+  db = createD1Sqlite();
 });
 
 describe('contact submissions', () => {
-  const row = {
-    id: 1,
-    created_at: '2026-10-01',
-    name: 'Jane Doe',
-    email: 'jane@acme.com',
-    message: 'Hello there',
-    ip_address: '203.0.113.9',
-    user_agent: 'UA',
-  };
+  beforeEach(() =>
+    db
+      .prepare('INSERT INTO contact_submissions (created_at, name, email, message, ip_address, user_agent) VALUES (?1, ?2, ?3, ?4, ?5, ?6)')
+      .bind('2026-10-01', 'Jane Doe', 'jane@acme.com', 'Hello there', '203.0.113.9', 'UA')
+      .run(),
+  );
 
   test('finds the database by name, then queries it with the limit as a bound parameter', async () => {
-    queryReply = () => [row];
     await contactSubmissions(reader(), { limit: 500 });
     assert.equal(sent[0]?.method, 'GET');
     assert.match(sent[0]?.url ?? '', /\/accounts\/acct\/d1\/database\?name=jseverino-contact$/);
@@ -86,7 +84,6 @@ describe('contact submissions', () => {
   });
 
   test('redacted by default, with no audit line', async () => {
-    queryReply = () => [row];
     const cfg = reader();
     const result = await contactSubmissions(cfg);
     assert.equal(result.piiReleased, false);
@@ -97,17 +94,16 @@ describe('contact submissions', () => {
       email: 'j***@acme.com',
       message_preview: 'Hello there',
       message_chars: 11,
-      status: undefined,
-      browser: undefined,
-      device: undefined,
-      country: undefined,
-      source_url: undefined,
+      status: 'unread',
+      browser: null,
+      device: null,
+      country: null,
+      source_url: null,
     });
     assert.equal(fs.existsSync(cfg.auditLog), false);
   });
 
   test('--pii returns full rows and writes one audit line without the PII', async () => {
-    queryReply = () => [row];
     const cfg = reader();
     const result = await contactSubmissions(cfg, { includePii: true });
     assert.equal(result.results[0]?.email, 'jane@acme.com');
@@ -117,7 +113,6 @@ describe('contact submissions', () => {
   });
 
   test('--pii releases nothing when the audit line cannot be written', async () => {
-    queryReply = () => [row];
     const cfg = reader();
     write(cfg.auditLog, '');
     fs.chmodSync(cfg.auditLog, 0o400);
@@ -125,8 +120,7 @@ describe('contact submissions', () => {
   });
 
   test('an API failure surfaces as an error', async () => {
-    const failing = (async () =>
-      new Response(JSON.stringify({ success: false, errors: [{ code: 10000, message: 'Authentication error' }] }), { status: 403 })) as typeof fetch;
+    const failing = async () => Response.json({ success: false, errors: [{ code: 10000, message: 'Authentication error' }] }, { status: 403 });
     await assert.rejects(
       contactSubmissions(reader({ fetch: failing })),
       (error) => error instanceof SiteOpsError && /Authentication error/.test(error.message),
@@ -151,30 +145,33 @@ describe('missing credentials', () => {
 });
 
 describe('CSP reports', () => {
-  test('client fields only with --pii; the directive is a bound parameter, never part of the SQL', async () => {
-    const hostile = "script-src'; DROP TABLE x;--";
-    await cspReports(reader(), { directive: hostile });
-    assert.doesNotMatch(last().body?.sql ?? '', /ip_address|DROP/);
-    assert.match(last().body?.sql ?? '', /WHERE effective_directive = \? /);
-    assert.deepEqual(last().body?.params, [hostile, 20]);
-    await cspReports(reader(), { includePii: true });
-    assert.match(last().body?.sql ?? '', /ip_address, user_agent, country, raw_report/);
-    assert.deepEqual(last().body?.params, [20]);
+  const report = (directive: string | null) =>
+    db.prepare("INSERT INTO csp_reports (effective_directive, ip_address, raw_report) VALUES (?1, '203.0.113.9', '{}')").bind(directive).run();
+
+  test('client fields only with --pii', async () => {
+    await report('script-src');
+    const clientFields = ['ip_address', 'user_agent', 'country', 'raw_report'];
+    const [redacted] = (await cspReports(reader())).results;
+    assert.ok(redacted && !clientFields.some((field) => field in redacted));
+    const [full] = (await cspReports(reader(), { includePii: true })).results;
+    assert.ok(full && clientFields.every((field) => field in full));
   });
 
-  test('counts total and by directive', async () => {
-    queryReply = (body) =>
-      body.sql.startsWith('SELECT COUNT(*) AS total')
-        ? [{ total: 7 }]
-        : [
-            { effective_directive: 'script-src', count: 5 },
-            { effective_directive: '(unknown)', count: 2 },
-          ];
-    const counts = await cspCounts(reader());
-    assert.equal(counts.total, 7);
-    assert.deepEqual(
-      counts.byDirective.map((row) => row.count),
-      [5, 2],
-    );
+  test('the directive filters as a bound parameter, never as part of the SQL', async () => {
+    await report('script-src');
+    await report('style-src');
+    const directives = async (directive: string) => (await cspReports(reader(), { directive })).results.map((row) => row.effective_directive);
+    assert.deepEqual(await directives('style-src'), ['style-src']);
+    assert.deepEqual(await directives("script-src' OR '1'='1"), []);
+  });
+
+  test('counts total and by directive, most first, a report without one as (unknown)', async () => {
+    for (const directive of [null, 'script-src', 'script-src']) await report(directive);
+    const { total, byDirective } = await cspCounts(reader());
+    assert.equal(total, 3);
+    assert.deepEqual(byDirective, [
+      { effective_directive: 'script-src', count: 2 },
+      { effective_directive: '(unknown)', count: 1 },
+    ]);
   });
 });

@@ -45,7 +45,7 @@ test.describe('portfolio software tab', () => {
     });
     await page.goto('/portfolio/#software');
     await page.clock.install();
-    const button = page.getByRole('button', { name: /^Copy command/ }).first();
+    const button = page.getByRole('button', { name: 'Copy command: npm i sitedrift' });
     await button.click();
     await expect(button).toHaveText('Copied');
     await page.clock.runFor(1000);
@@ -111,16 +111,14 @@ test.describe('portfolio software tab', () => {
     await expect(more.getByRole('listitem')).not.toHaveCount(0);
   });
 
-  test('software writeup cross-links resolve to a writeup page', async ({ page }) => {
+  test('every software writeup cross-link resolves to a writeup page', async ({ page }) => {
     await page.goto('/portfolio/#software');
-    const link = panel(page, 'Software')
-      .getByRole('link', { name: /writeup/i })
-      .first();
-    await expect(link).toBeVisible();
-
-    const href = await link.getAttribute('href');
-    expect(href).toMatch(/^\/portfolio\/[a-z0-9-]+\/$/);
-    const response = await page.request.get(href ?? '');
-    expect(response.status()).toBe(200);
+    const links = panel(page, 'Software').getByRole('link', { name: /writeup/i });
+    const hrefs = await links.evaluateAll((anchors) => anchors.map((anchor) => anchor.getAttribute('href') ?? ''));
+    expect(hrefs).not.toHaveLength(0);
+    for (const href of new Set(hrefs)) {
+      expect(href).toMatch(/^\/portfolio\/[a-z0-9-]+\/$/);
+      expect((await page.request.get(href)).status(), href).toBe(200);
+    }
   });
 });

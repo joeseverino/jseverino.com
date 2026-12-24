@@ -85,12 +85,12 @@ test.describe('visual regression', () => {
 
   test('table block', async ({ page }) => {
     await open(page, WRITEUP);
-    await expect(page.locator('.table-figure').first()).toHaveScreenshot('table-block.png', SCREENSHOT_OPTIONS);
+    await expect(page.locator('.table-figure')).toHaveScreenshot('table-block.png', SCREENSHOT_OPTIONS);
   });
 
   test('terminal block', async ({ page }) => {
     await open(page, TERMINAL_WRITEUP);
-    await expect(page.locator('.terminal-block').first()).toHaveScreenshot('terminal-block.png', SCREENSHOT_OPTIONS);
+    await expect(page.locator('.terminal-block')).toHaveScreenshot('terminal-block.png', SCREENSHOT_OPTIONS);
   });
 
   test('resume sticky action', async ({ page }) => {
@@ -118,12 +118,12 @@ test.describe('visual regression', () => {
 
     test('table block (dark)', async ({ page }) => {
       await open(page, WRITEUP);
-      await expect(page.locator('.table-figure').first()).toHaveScreenshot('table-block-dark.png', SCREENSHOT_OPTIONS);
+      await expect(page.locator('.table-figure')).toHaveScreenshot('table-block-dark.png', SCREENSHOT_OPTIONS);
     });
 
     test('terminal block (dark)', async ({ page }) => {
       await open(page, TERMINAL_WRITEUP);
-      await expect(page.locator('.terminal-block').first()).toHaveScreenshot('terminal-block-dark.png', SCREENSHOT_OPTIONS);
+      await expect(page.locator('.terminal-block')).toHaveScreenshot('terminal-block-dark.png', SCREENSHOT_OPTIONS);
     });
 
     test('footer theme control (dark)', async ({ page }) => {

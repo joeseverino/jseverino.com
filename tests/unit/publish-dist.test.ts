@@ -35,10 +35,10 @@ const fakeApi = async (url: string, init: RequestInit) => {
   if (route === '/git/commits') {
     const parents = body.parents.flatMap((parent) => ['-p', parent]);
     const sha = runSync('git', ['commit-tree', body.tree, ...parents, '-m', body.message], { cwd: origin, env: API_IDENTITY });
-    return new Response(JSON.stringify({ sha }), { status: 201 });
+    return Response.json({ sha }, { status: 201 });
   }
   git(origin, 'update-ref', body.ref ?? route.replace('/git/refs/', 'refs/'), body.sha);
-  return new Response('{}', { status: 200 });
+  return Response.json({});
 };
 const publishSigned = () => publishDist({ repo, dir: site, sha: head(), push: true, token: 'token', repository: SITE_REPOSITORY, fetch: fakeApi });
 
@@ -162,7 +162,7 @@ describe('publishDist through the API', () => {
   });
 
   test('a failed API call still removes the staging ref', async () => {
-    const failing = (): Promise<Response> => Promise.resolve(new Response('{"message":"nope"}', { status: 500 }));
+    const failing = async () => Response.json({ message: 'nope' }, { status: 500 });
     await assert.rejects(publishDist({ repo, dir: site, sha: head(), push: true, token: 'token', repository: SITE_REPOSITORY, fetch: failing }), /500/);
     assert.equal(git(origin, 'for-each-ref', 'refs/dist-staging'), '');
   });

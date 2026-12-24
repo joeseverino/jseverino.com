@@ -99,10 +99,10 @@ describe('main', () => {
       assert.ok(url.startsWith(API_BASE), url);
       if (init.method !== 'GET') {
         writes.push({ method: String(init.method), path: pathname, body: JSON.parse(String(init.body)) });
-        return new Response('{}', { status: 200 });
+        return Response.json({});
       }
       assert.ok(pathname in routes, `unexpected GET ${pathname}`);
-      return new Response(JSON.stringify(routes[pathname]), { status: 200 });
+      return Response.json(routes[pathname]);
     };
     const lines: string[] = [];
     const go = () =>

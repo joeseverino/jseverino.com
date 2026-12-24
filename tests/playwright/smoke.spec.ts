@@ -1,5 +1,6 @@
+import { site } from '../../src/lib/site.ts';
 import { type ConsoleMessage, expect, isWebKitInterceptionBlobError, test } from './helpers/test.ts';
-import { anyWriteup } from './helpers/writeups.ts';
+import { WRITEUP } from './helpers/writeups.ts';
 
 const turnstileFeaturePolicyWarnings = new Set(['autoplay', 'cross-origin-isolated', 'keyboard-map', 'xr-spatial-tracking']);
 
@@ -28,20 +29,16 @@ function isWebKitIsolationNotice(message: ConsoleMessage): boolean {
 test('the home page names Joe Severino in its title and its heading', async ({ page }) => {
   await page.goto('/');
   await expect(page).toHaveTitle(/Joe Severino/);
-  const heroHeading = page.getByRole('heading', { level: 1 }).first();
+  const heroHeading = page.getByRole('heading', { level: 1 });
   await expect(heroHeading).toBeVisible();
   await expect(heroHeading).toContainText(/Joe Severino/i);
 });
 
 test('every primary navigation link opens a page that answers 200 and has a heading', async ({ page }) => {
-  await page.goto('/');
-  const links = page.getByRole('navigation', { name: 'Primary' }).getByRole('link');
-  const hrefs = await links.evaluateAll((anchors) => anchors.map((anchor) => anchor.getAttribute('href') ?? ''));
-  expect(hrefs).not.toHaveLength(0);
-  for (const [index, href] of hrefs.entries()) {
+  for (const { label, href } of site.navItems) {
     await page.goto('/');
     const response = page.waitForResponse((answer) => answer.request().isNavigationRequest());
-    await links.nth(index).click();
+    await page.getByRole('navigation', { name: 'Primary' }).getByRole('link', { name: label }).click();
     expect((await response).status(), href).toBe(200);
     await expect(page).toHaveURL(new RegExp(`${RegExp.escape(href)}$`));
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
@@ -49,11 +46,11 @@ test('every primary navigation link opens a page that answers 200 and has a head
 });
 
 test('a writeup page shows its title and an article with section headings', async ({ page }) => {
-  await page.goto(anyWriteup());
+  await page.goto(WRITEUP.path);
   await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   const article = page.getByRole('article');
   await expect(article).not.toBeEmpty();
-  await expect(article.getByRole('heading', { level: 2 }).first()).toBeVisible();
+  await expect(article.getByRole('heading', { level: 2, name: WRITEUP.section })).toBeVisible();
 });
 
 test('representative routes emit no browser warnings or errors', async ({ page }) => {

@@ -1,13 +1,12 @@
 // Drives site manage via MANAGE_TUI_SMOKE / MANAGE_TUI_KEYS against a temp vault, one per test.
 
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
 import { stripVTControlCharacters } from 'node:util';
-import { siteRoot } from '../../src/lib/site-root.ts';
 import { tempDir, write } from './helpers/fs.ts';
+import { site } from './helpers/site.ts';
 
 function makeVault(): string {
   const vault = path.join(tempDir('site-manage-'), 'vault');
@@ -21,14 +20,7 @@ function makeVault(): string {
   return vault;
 }
 
-// An undefined value unsets the variable for the child.
-const manage = (vault: string, env: Record<string, string | undefined>) =>
-  spawnSync(process.execPath, ['bin/site.ts', 'manage'], {
-    cwd: siteRoot,
-    encoding: 'utf8',
-    stdio: ['ignore', 'pipe', 'pipe'],
-    env: { ...process.env, VAULT_DIR: vault, MANAGE_TUI_COLUMNS: '100', ...env },
-  });
+const manage = (vault: string, env: NodeJS.ProcessEnv) => site(['manage'], { VAULT_DIR: vault, MANAGE_TUI_COLUMNS: '100', ...env });
 
 test('refuses to start without a terminal, naming the non-interactive commands', () => {
   const result = manage(makeVault(), {});

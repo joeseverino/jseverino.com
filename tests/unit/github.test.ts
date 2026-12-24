@@ -109,7 +109,7 @@ describe('check', () => {
   test('immutable releases answering 404 read as off', async () => {
     const fake = createGithubFake(seed, TOKEN);
     const fetch = (input: RequestInfo | URL, init?: RequestInit) =>
-      String(input).endsWith('/immutable-releases') ? Promise.resolve(new Response('{"message":"Not Found"}', { status: 404 })) : fake.fetch(input, init);
+      String(input).endsWith('/immutable-releases') ? Promise.resolve(Response.json({ message: 'Not Found' }, { status: 404 })) : fake.fetch(input, init);
     const { report } = await checkJson({ ...fake, fetch });
     assert.equal(status(report, 'immutable_releases'), 'drift');
   });
@@ -212,7 +212,7 @@ describe('the GitHub client', () => {
       const next = url.endsWith('page=2')
         ? {}
         : { link: `<${API_BASE}/users/example/repos?page=2>; rel="next", <${API_BASE}/users/example/repos?page=2>; rel="last"` };
-      return new Response(JSON.stringify([url.endsWith('page=2') ? 'b' : 'a']), { headers: next });
+      return Response.json([url.endsWith('page=2') ? 'b' : 'a'], { headers: next });
     };
     const items = await createClient({ token: TOKEN, fetch }).list<string>('/users/example/repos');
     assert.deepEqual(items, ['a', 'b']);

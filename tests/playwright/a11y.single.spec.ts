@@ -1,6 +1,6 @@
 import { AxeBuilder } from '@axe-core/playwright';
 import { expect, type Page, test, withoutTurnstile } from './helpers/test.ts';
-import { anyWriteup, imageHeavyWriteup } from './helpers/writeups.ts';
+import { ILLUSTRATED, WRITEUP } from './helpers/writeups.ts';
 
 const scan = (page: Page) => new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
 
@@ -14,7 +14,7 @@ const summarize = (results: Awaited<ReturnType<typeof scan>>) =>
 // structural rules; this runs the full WCAG A/AA ruleset where contrast and landmarks
 // resolve. Engine-independent, so *.single.
 
-const pages = ['/', '/portfolio/', anyWriteup(), '/contact/', '/resume/'];
+const pages = ['/', '/portfolio/', WRITEUP.path, '/contact/', '/resume/'];
 
 // axe scans only the site's markup, not the Turnstile widget.
 test.beforeEach(({ page }) => withoutTurnstile(page));
@@ -31,11 +31,8 @@ for (const colorScheme of ['light', 'dark'] as const) {
     }
 
     test('axe finds no WCAG A/AA violations with the lightbox open', async ({ page }) => {
-      await page.goto(imageHeavyWriteup(), { waitUntil: 'load' });
-      await page
-        .getByRole('button', { name: /^Open image/ })
-        .first()
-        .click();
+      await page.goto(ILLUSTRATED.path, { waitUntil: 'load' });
+      await page.getByRole('button', { name: ILLUSTRATED.image }).click();
       const dialog = page.getByRole('dialog', { name: 'Image viewer' });
       await expect(dialog).toBeVisible();
       // The dialog fades in; axe computes contrast through opacity, so a scan

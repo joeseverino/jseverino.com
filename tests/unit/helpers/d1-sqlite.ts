@@ -38,7 +38,9 @@ export function createD1Sqlite() {
       }
     },
     count: (table: string) => Number((db.prepare(`SELECT COUNT(*) AS n FROM ${table}`).get() as { n: number }).n),
-    // Every row of a table, oldest first, read by column name.
+    // The rows a read returns, by column name.
+    all: (query: string, values: (string | number)[] = []) => db.prepare(query).all(...values) as Record<string, unknown>[],
+    // Every row of a table, oldest first.
     rows: (table: string) => db.prepare(`SELECT * FROM ${table} ORDER BY id`).all() as Record<string, unknown>[],
   };
 }

@@ -12,6 +12,7 @@ import { trackedFiles } from '../../bin/lib/git.ts';
 import { miseTasks, namesTask } from '../../bin/lib/mise.ts';
 import { spawnResult } from '../../bin/lib/run.ts';
 import { parseHeaders } from '../../src/lib/headers-file.ts';
+import { readJson } from '../../src/lib/json.ts';
 import { RAW_HTML_TAGS } from '../../src/lib/markdown/guard.ts';
 import { siteRoot } from '../../src/lib/site-root.ts';
 import { abort, finish } from './lib.ts';
@@ -198,7 +199,7 @@ const COPIES: Copy[] = [
     listed: tableNames,
     names: () => {
       const lines = parseHeaders(fs.readFileSync(path.join(siteRoot, 'public/_headers'), 'utf8')).get('/*') ?? [];
-      const zone = JSON.parse(fs.readFileSync(path.join(siteRoot, 'cloudflare/zone.json'), 'utf8')) as { hsts?: { enabled?: boolean } };
+      const zone = readJson<{ hsts?: { enabled?: boolean } }>(path.join(siteRoot, 'cloudflare/zone.json'));
       const names = lines.map((line) => line.slice(0, line.indexOf(':')));
       return new Set(zone.hsts?.enabled ? [...names, 'Strict-Transport-Security'] : names);
     },

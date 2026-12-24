@@ -26,7 +26,7 @@ export function createGithubFake(seed: FakeState, token: string) {
   const { calls, record, writes } = callRecorder(API_BASE, token);
   let nextId = 900;
 
-  const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
+  const json = (body: unknown, status = 200) => Response.json(body, { status });
   const empty = (status = 204) => new Response(null, { status });
   const notFound = () => json({ message: 'Not Found' }, 404);
   const ruleset = (id: string) => state.rulesets.find((entry) => String(entry.id) === id);

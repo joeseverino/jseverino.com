@@ -16,21 +16,18 @@ const cssFiles = listFiles(path.join(srcDir, 'styles'), /\.css$/);
 const codeFiles = listFiles(srcDir, /\.(astro|ts)$/);
 if (cssFiles.length === 0) abort('check-css', 'no stylesheets under src/styles');
 
-const definitions = new Map<string, string[]>();
+const definitions = Map.groupBy(
+  cssFiles.flatMap((file) => {
+    const css = fs.readFileSync(file, 'utf8');
+    return [...css.matchAll(/(?<![\w-])(--[\w-]+)\s*:/g)].map(({ 1: property = '', index }) => ({
+      property,
+      location: `${path.relative(siteRoot, file)}:${css.slice(0, index).split('\n').length}`,
+    }));
+  }),
+  ({ property }) => property,
+);
+
 const usages = new Set<string>();
-
-for (const file of cssFiles) {
-  const css = fs.readFileSync(file, 'utf8');
-
-  for (const match of css.matchAll(/(?<![\w-])(--[\w-]+)\s*:/g)) {
-    const property = match[1] ?? '';
-    const line = css.slice(0, match.index).split('\n').length;
-    const locations = definitions.get(property) ?? [];
-    locations.push(`${path.relative(process.cwd(), file)}:${line}`);
-    definitions.set(property, locations);
-  }
-}
-
 for (const file of [...cssFiles, ...codeFiles]) {
   const source = fs.readFileSync(file, 'utf8');
   for (const [, property = ''] of source.matchAll(/var\(\s*(--[\w-]+)/g)) usages.add(property);
@@ -39,7 +36,7 @@ for (const file of [...cssFiles, ...codeFiles]) {
 const unused = [...definitions].filter(([property]) => !usages.has(property)).sort(([left], [right]) => left.localeCompare(right));
 
 finish(
-  unused.map(([property, locations]) => `${property} (${locations.join(', ')})`),
+  unused.map(([property, found]) => `${property} (${found.map(({ location }) => location).join(', ')})`),
   `${definitions.size} CSS custom properties, all referenced`,
   { heading: 'Unused CSS custom properties:', fix: 'fix: remove the property from src/styles/, or add the var(...) use that needs it' },
 );

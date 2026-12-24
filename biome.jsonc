@@ -96,7 +96,10 @@
               "level": "error",
               "options": { "paths": { "@playwright/test": "Import test and expect from tests/playwright/helpers/test.ts." } }
             }
-          }
+          },
+          // A locator names the element it means, so a new match on the page never changes
+          // which one a test acts on.
+          "nursery": { "noPlaywrightNthMethods": "error" }
         }
       }
     }

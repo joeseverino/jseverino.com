@@ -1,6 +1,7 @@
 import { SURFACE } from '../../src/lib/brand.ts';
 import { rgb } from './helpers/colors.ts';
 import { expect, type Page, test } from './helpers/test.ts';
+import { FEATURED } from './helpers/writeups.ts';
 
 // Neutral tokens use light-dark(); brand tokens use deterministic selectors from
 // the shared brand emitter. Asserts the resolved paint: auto tracks the OS with no JS,
@@ -48,8 +49,8 @@ test.describe('auto (default)', () => {
   test('raises cards above the page in dark', async ({ page }) => {
     await homeIn(page, 'dark');
     const [card, body] = await page
+      .locator('.project-card', { hasText: FEATURED.title })
       .locator('.card-surface')
-      .first()
       .evaluate((element) => {
         // The color as the canvas paints it: [luminance, alpha], whatever syntax the style uses.
         const painted = (color: string) => {

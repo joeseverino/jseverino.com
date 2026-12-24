@@ -1,8 +1,6 @@
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
 import { test } from 'node:test';
-import { load } from 'js-yaml';
-import { fromRoot } from '../../src/lib/site-root.ts';
+import { readYaml } from '../yaml.ts';
 
 interface Job {
   'runs-on': unknown;
@@ -14,12 +12,12 @@ interface Job {
   steps: { uses?: string; with?: Record<string, unknown> }[];
 }
 
-const workflow = load(fs.readFileSync(fromRoot('.github/workflows/scorecard.yml'), 'utf8')) as {
+const workflow = readYaml<{
   env?: unknown;
   defaults?: unknown;
   permissions?: Record<string, string>;
   jobs: Record<string, Job>;
-};
+}>('.github/workflows/scorecard.yml');
 
 // The rules the OpenSSF API checks before it accepts a published result
 // (ossf/scorecard-infra api/app/server/verify_workflow.go); a run that breaks one fails.

@@ -51,16 +51,15 @@ const githubApi: typeof fetch = async (input, init) => {
   fs.appendFileSync(path.join(tmp, 'gh.log'), `api ${url.pathname.slice(1)}\n`);
   const file = path.join(tmp, 'scenario.json');
   const state = JSON.parse(fs.readFileSync(file, 'utf8'));
-  const json = (body: unknown) => new Response(JSON.stringify(body));
-  if (url.pathname.includes('/rules/branches/')) return json(state.rules ?? []);
+  if (url.pathname.includes('/rules/branches/')) return Response.json(state.rules ?? []);
   if (url.pathname.includes('/commits/head/')) {
     // One entry per poll; the last repeats.
     const polls = state.headPolls ?? [[]];
     const runs = polls.length > 1 ? polls.shift() : polls[0];
     fs.writeFileSync(file, JSON.stringify(state));
-    return json({ check_runs: runs });
+    return Response.json({ check_runs: runs });
   }
-  return json({ check_runs: state.checkRuns ?? [] });
+  return Response.json({ check_runs: state.checkRuns ?? [] });
 };
 
 const ghCalls = () => fs.readFileSync(path.join(tmp, 'gh.log'), 'utf8').split('\n').filter(Boolean);
@@ -260,7 +259,7 @@ describe('site publish', () => {
           return { written: [], removed: [] };
         },
       }),
-      (error: Error & { code: number }) => error.code === 3 && /preflight failed: clean/.test(error.message),
+      { code: 3, message: /preflight failed: clean/ },
     );
     assert.equal(synced, false);
   });
@@ -327,10 +326,10 @@ describe('site land', () => {
   test('a fresh PR with no checks reported yet waits; it never merges on an empty report', async () => {
     const { checkout } = fixture();
     scenario({ pr: OPEN_PR, rules: rules('build'), headPolls: [[]] });
-    await assert.rejects(
-      land({ root: checkout, pr: '7', out, intervalMs: 1, timeoutMs: 500 }),
-      (error: Error & { code: number }) => error.code === 4 && /timed out waiting for the required checks/.test(error.message),
-    );
+    await assert.rejects(land({ root: checkout, pr: '7', out, intervalMs: 1, timeoutMs: 500 }), {
+      code: 4,
+      message: /timed out waiting for the required checks/,
+    });
     assert.ok(headPolls() > 1);
     assert.ok(!ghCalls().some((call) => call.startsWith('pr merge')));
   });
@@ -365,9 +364,9 @@ describe('site land', () => {
       pr: { ...OPEN_PR, state: 'MERGED', mergeCommit: { oid: mergeSha } },
       checkRuns: [{ name: DEPLOY_CHECK, status: 'in_progress' }],
     });
-    await assert.rejects(
-      land({ root: checkout, pr: '7', out, intervalMs: 5, timeoutMs: 50 }),
-      (error: Error & { code: number }) => error.code === 4 && error.message.includes(`timed out waiting for the ${DEPLOY_CHECK} check`),
-    );
+    await assert.rejects(land({ root: checkout, pr: '7', out, intervalMs: 5, timeoutMs: 50 }), {
+      code: 4,
+      message: new RegExp(`timed out waiting for the ${RegExp.escape(DEPLOY_CHECK)} check`),
+    });
   });
 });

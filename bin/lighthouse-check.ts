@@ -5,20 +5,21 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { chromium } from '@playwright/test';
-import type { Artifacts, Result } from 'lighthouse';
+import { launch } from 'chrome-launcher';
+import lighthouse, { desktopConfig, type RunnerResult } from 'lighthouse';
+import { errorMessage } from '../src/lib/error-message.ts';
 import { readJson } from '../src/lib/json.ts';
-import { fromCheckoutCache, siteRoot as root } from '../src/lib/site-root.ts';
+import { fromCheckoutCache, fromRoot } from '../src/lib/site-root.ts';
 import { cli, exitWith } from './lib/args.ts';
-import { spawnResult } from './lib/run.ts';
 import { annotate, appendSummary, status, table } from './lib/step-summary.ts';
 
 // Lighthouse's own mobile emulation is its default; desktop is its preset.
-const FORM_FACTOR_FLAGS = { desktop: '--preset=desktop', mobile: '--form-factor=mobile' } as const;
-type FormFactor = keyof typeof FORM_FACTOR_FLAGS;
+const CONFIGS = { desktop: desktopConfig, mobile: undefined } as const;
+type FormFactor = keyof typeof CONFIGS;
 
 interface LighthouseConfig {
   urls: string[];
-  chromeFlags: string;
+  chromeFlags: string[];
   // Each form factor audited, with the lowest score each category may reach on it.
   minScores: Partial<Record<FormFactor, Record<string, number>>>;
 }
@@ -26,21 +27,12 @@ type Score = number | null;
 
 const COLUMNS = ['performance', 'accessibility', 'best-practices', 'seo'];
 
-// The first line of a failed run's log that reads as the reason, for its table row.
-function firstFailureLine(log: string): string {
-  const lines = log
-    .split('\n')
-    .map((line) => line.trim())
-    .filter(Boolean);
-  return lines.find((line) => /^(error|failed|fail|✖|✗|-\s)/i.test(line)) ?? lines.at(-1) ?? 'failed';
-}
-
 const pageKey = (url: string): string => new URL(url).pathname.replace(/[^a-z0-9]+/gi, '_').replace(/^_+|_+$/g, '') || 'home';
 const percent = (score: Score | undefined): number | '-' => (score === null || score === undefined ? '-' : Math.round(score * 100));
 
 // How each page is audited: the browser, and where its reports go.
 interface AuditSetup {
-  chromeFlags: string;
+  chromeFlags: string[];
   chromePath: string;
   outDir: string;
   stamp: string;
@@ -53,51 +45,38 @@ interface PageResult {
   version?: string;
 }
 
-// One Lighthouse run, its reports written beside its log and the artifacts it gathered kept
-// in artifactsDir (-G/-A); the log's text, and the report when the run produced one.
-function audit(
-  url: string,
-  formFactor: FormFactor,
-  { chromeFlags, chromePath, outDir, stamp }: AuditSetup,
-): { log: string; artifactsDir: string; reportFile?: string } {
-  const base = path.join(outDir, `${formFactor}-${pageKey(url)}-${stamp}`);
-  const artifactsDir = `${base}.artifacts`;
-  // `lighthouse` resolves from node_modules/.bin, which mise puts on PATH.
-  const result = spawnResult(
-    'lighthouse',
-    [
+// One Lighthouse run in a Chrome of its own, as Lighthouse's CLI makes one. Its reports are written
+// as <base>.report.json and .html, and the artifacts it gathered to artifactsDir.
+async function audit(url: string, formFactor: FormFactor, base: string, artifactsDir: string, { chromeFlags, chromePath }: AuditSetup): Promise<RunnerResult> {
+  const chrome = await launch({ chromePath, chromeFlags });
+  try {
+    const result = await lighthouse(
       url,
-      '--output=json',
-      '--output=html',
-      `--output-path=${base}`,
-      FORM_FACTOR_FLAGS[formFactor],
-      `--chrome-flags=${chromeFlags}`,
-      '--quiet',
-      '--no-enable-error-reporting',
-      `--gather-mode=${artifactsDir}`,
-      `--audit-mode=${artifactsDir}`,
-    ],
-    { cwd: root, env: { CHROME_PATH: chromePath }, timeout: 180_000 },
-  );
-  const log = [result.error?.message, result.stdout, result.stderr].filter(Boolean).join('\n');
-  fs.writeFileSync(`${base}.log`, log);
-  const reportFile = `${base}.report.json`;
-  return result.code === 0 && fs.existsSync(reportFile) ? { log, artifactsDir, reportFile } : { log, artifactsDir };
+      { port: chrome.port, output: ['json', 'html'], logLevel: 'error', gatherMode: artifactsDir, auditMode: artifactsDir },
+      CONFIGS[formFactor],
+    );
+    if (!result) throw new Error('Lighthouse returned no result');
+    const [json = '', html = ''] = [result.report].flat();
+    fs.writeFileSync(`${base}.report.json`, json);
+    fs.writeFileSync(`${base}.report.html`, html);
+    if (result.lhr.runtimeError) throw new Error(result.lhr.runtimeError.message);
+    return result;
+  } finally {
+    chrome.kill();
+  }
 }
 
 // Each weighted audit that cost a missed category points, by id, title and value, then each of
 // its items. The report keeps only URLs for inspector-issues, so those items are the CDP issues
 // whole, from the gathered artifact.
-function causes(report: Result, categories: string[], artifactsDir: string): string[] {
+function causes({ lhr: report, artifacts }: RunnerResult, categories: string[]): string[] {
   const ids = new Set(categories.flatMap((name) => report.categories[name]?.auditRefs.filter((ref) => ref.weight > 0).map((ref) => ref.id) ?? []));
   return [...ids].flatMap((id) => {
     const audit = report.audits[id];
     if (!audit || audit.score === null || audit.score >= 1) return [];
     const items: unknown[] =
       id === 'inspector-issues'
-        ? Object.entries(readJson<Pick<Artifacts, 'InspectorIssues'>>(path.join(artifactsDir, 'artifacts.json')).InspectorIssues).flatMap(([type, issues]) =>
-            issues.map((issue) => ({ type, ...issue })),
-          )
+        ? Object.entries(artifacts.InspectorIssues).flatMap(([type, issues]) => issues.map((issue) => ({ type, ...issue })))
         : audit.details && 'items' in audit.details
           ? audit.details.items
           : [];
@@ -107,24 +86,27 @@ function causes(report: Result, categories: string[], artifactsDir: string): str
 
 // Audits one page on one form factor and reports it, with the cause of each miss, to the log
 // and the annotations.
-function auditPage(url: string, formFactor: FormFactor, setup: AuditSetup, minScores: Record<string, number>): PageResult {
+async function auditPage(url: string, formFactor: FormFactor, setup: AuditSetup, minScores: Record<string, number>): Promise<PageResult> {
   const label = `${formFactor} ${pageKey(url)}`;
-  const { log, artifactsDir, reportFile } = audit(url, formFactor, setup);
-  if (!reportFile) {
-    const reason = firstFailureLine(log);
+  const base = path.join(setup.outDir, `${formFactor}-${pageKey(url)}-${setup.stamp}`);
+  const artifactsDir = `${base}.artifacts`;
+  let result: RunnerResult;
+  try {
+    result = await audit(url, formFactor, base, artifactsDir, setup);
+  } catch (error) {
+    const reason = errorMessage(error);
     status(label, `FAILED: ${reason}`);
     annotate('error', 'lighthouse', `${url} (${formFactor}): ${reason}`);
     return { row: [url, formFactor, '-', '-', '-', '-', '**FAIL**', reason], misses: [] };
   }
 
-  const report = readJson<Result>(reportFile);
+  const report = result.lhr;
   const scores: Record<string, Score> = Object.fromEntries(COLUMNS.map((name) => [name, report.categories[name]?.score ?? null]));
   const below = Object.entries(minScores).filter(([category, minScore]) => (scores[category] ?? 0) < minScore);
   const misses = below.map(([category, minScore]) => `${category} ${percent(scores[category] ?? 0)} below ${percent(minScore)}`);
   const why = causes(
-    report,
+    result,
     below.map(([category]) => category),
-    artifactsDir,
   );
   // The artifacts, a trace among them, are kept only where they explain a miss.
   if (why.length === 0) fs.rmSync(artifactsDir, { recursive: true, force: true });
@@ -150,7 +132,7 @@ async function main(): Promise<number> {
     return 1;
   }
 
-  const { urls, chromeFlags, minScores } = readJson<LighthouseConfig>(path.join(root, 'tests/lighthouse.json'));
+  const { urls, chromeFlags, minScores } = readJson<LighthouseConfig>(fromRoot('tests/lighthouse.json'));
   const outDir = fromCheckoutCache('lighthouse');
   fs.mkdirSync(outDir, { recursive: true });
   // A UTC basic-format stamp (20260102T030405), safe in a file name.
@@ -158,7 +140,9 @@ async function main(): Promise<number> {
   const setup = { chromeFlags, chromePath, outDir, stamp };
   const formFactors = Object.entries(minScores) as [FormFactor, Record<string, number>][];
 
-  const pages = formFactors.flatMap(([formFactor, floors]) => urls.map((url) => auditPage(url, formFactor, setup, floors)));
+  // One at a time, since audits running together slow each other's page.
+  const pages: PageResult[] = [];
+  for (const [formFactor, floors] of formFactors) for (const url of urls) pages.push(await auditPage(url, formFactor, setup, floors));
   const misses = pages.flatMap((page) => page.misses).length;
   const auditFailures = pages.filter((page) => page.version === undefined).length;
   const version = pages.findLast((page) => page.version)?.version ?? '';

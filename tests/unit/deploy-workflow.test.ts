@@ -4,7 +4,6 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
 import { BUILD_OUTPUT_ROOT, getWorkerAssetsDir } from '@cloudflare/build-output-utils';
-import { load } from 'js-yaml';
 import {
   type CallExpression,
   type ExportAllDeclaration,
@@ -15,9 +14,11 @@ import {
   parseSync,
   Visitor,
 } from 'oxc-parser';
+import { miseConfig } from '../../bin/lib/mise.ts';
 import { buildOutDir, buildOutputDir, headersTemplate } from '../../src/lib/build-output.ts';
 import { DEPLOY_CHECK } from '../../src/lib/site-config.ts';
 import { fromRoot } from '../../src/lib/site-root.ts';
+import { readYaml } from '../yaml.ts';
 
 interface Step {
   id?: string;
@@ -39,21 +40,20 @@ interface Workflow {
   jobs: Record<string, Job>;
 }
 
-const yaml = <T>(file: string): T => load(fs.readFileSync(fromRoot(file), 'utf8')) as T;
-const workflows = fs.readdirSync(fromRoot('.github/workflows')).map((file) => ({ file, workflow: yaml<Workflow>(`.github/workflows/${file}`) }));
+const workflows = fs.readdirSync(fromRoot('.github/workflows')).map((file) => ({ file, workflow: readYaml<Workflow>(`.github/workflows/${file}`) }));
 const jobs = workflows.flatMap(({ file, workflow }) => Object.entries(workflow.jobs).map(([id, job]) => ({ id, job, workflow, where: `${file}: job ${id}` })));
 const secretJobs = jobs.filter(({ job }) => JSON.stringify(job).includes('secrets.'));
 
 // deploy-verify and `site land` wait on main's commit for the check-run the deploy opens.
 test('the deploy check-run the workflow opens is the one main is waited on for', () => {
-  const action = yaml<{ runs: { steps: Step[] } }>('.github/actions/deploy-check/action.yml');
+  const action = readYaml<{ runs: { steps: Step[] } }>('.github/actions/deploy-check/action.yml');
   assert.equal(action.runs.steps.find((step) => step.id === 'open')?.env?.NAME, DEPLOY_CHECK);
 });
 
 // The report job runs bin/pr-comment.ts beside a pull-requests: write token, so it checks out the
 // default branch's code (no ref), never the pull request's.
 test("the PR comment runs from the default branch's checkout", () => {
-  const steps = yaml<Workflow>('.github/workflows/preview.yml').jobs.report?.steps ?? [];
+  const steps = readYaml<Workflow>('.github/workflows/preview.yml').jobs.report?.steps ?? [];
   const checkout = steps.find((step) => step.uses?.startsWith('actions/checkout@'));
   assert.ok(checkout, 'the report job checks out');
   assert.equal(checkout.with?.ref, undefined);
@@ -154,15 +154,14 @@ test("src/lib/build-output.ts names the paths Cloudflare's build output utilitie
 // A workflow or a gate command line cannot import src/lib/build-output.ts, so each path it writes
 // out is held to the one that file derives from Cloudflare's Build Output layout.
 test('the workflows and the gates name the build where src/lib/build-output.ts puts it', () => {
-  const steps = (file: string) => Object.values(yaml<Workflow>(`.github/workflows/${file}`).jobs).flatMap((job) => job.steps ?? []);
+  const steps = (file: string) => Object.values(readYaml<Workflow>(`.github/workflows/${file}`).jobs).flatMap((job) => job.steps ?? []);
   const artifact = (file: string, action: string) =>
     steps(file)
       .filter((step) => step.uses?.startsWith(`actions/${action}-artifact@`) && step.with?.name === 'site')
       .map((step) => step.with?.path);
   assert.deepEqual(artifact('ci.yml', 'upload'), [`${buildOutputDir}/`]);
   assert.deepEqual([...artifact('deploy.yml', 'download'), ...artifact('preview.yml', 'download')], [buildOutputDir, buildOutputDir, buildOutputDir]);
-  assert.equal(yaml<Workflow>('.github/workflows/deploy.yml').jobs.attest?.env?.ASSETS, buildOutDir);
+  assert.equal(readYaml<Workflow>('.github/workflows/deploy.yml').jobs.attest?.env?.ASSETS, buildOutDir);
   assert.ok(steps('preview.yml').some((step) => step.run === `cp ${headersTemplate} public/_headers`));
-  const assetsDir = execFileSync('mise', ['config', 'get', '-f', fromRoot('mise.toml'), 'vars.assets_dir'], { encoding: 'utf8' }).trim();
-  assert.equal(assetsDir, buildOutDir);
+  assert.equal(miseConfig('vars.assets_dir'), buildOutDir);
 });

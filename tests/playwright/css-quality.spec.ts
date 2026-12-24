@@ -1,9 +1,17 @@
 import { BRAND, SURFACE } from '../../src/lib/brand.ts';
 import { rgb } from './helpers/colors.ts';
-import { boxOf, expect, type Page, test } from './helpers/test.ts';
-import { anyWriteup } from './helpers/writeups.ts';
+import { boxOf, expect, type Locator, type Page, test } from './helpers/test.ts';
+import { FEATURED, WRITEUP } from './helpers/writeups.ts';
 
 // Each test here measures a component's own styles, so it finds the component by its class.
+const featuredCard = (page: Page) => page.locator('.project-card', { hasText: FEATURED.title });
+// The home page's primary action.
+const RESUME_BUTTON = '.button[href="/resume/"]';
+
+async function expectFocusedColor(link: Locator, hex: string): Promise<void> {
+  await link.focus();
+  await expect(link).toHaveCSS('color', rgb(hex));
+}
 
 // The brand primary pair the page resolves on <html>.
 async function expectBrandVars(page: Page, primary: string, deep: string): Promise<void> {
@@ -33,11 +41,11 @@ for (const path of ['/', '/contact/', '/portfolio/', '/resume/', '/education/'])
 
 test('a #fragment target lands below the sticky header', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.goto(anyWriteup());
-  const heading = page.getByRole('article').getByRole('heading', { level: 2 }).first();
+  await page.goto(WRITEUP.path);
+  const heading = page.getByRole('heading', { level: 2, name: WRITEUP.section });
   const id = await heading.getAttribute('id');
   expect(id, 'the first section heading has no id to link to').toBeTruthy();
-  await page.goto(`${anyWriteup()}#${id}`);
+  await page.goto(`${WRITEUP.path}#${id}`);
 
   const header = await boxOf(page.getByRole('banner'));
   expect((await boxOf(heading)).y).toBeGreaterThanOrEqual(header.y + header.height);
@@ -46,21 +54,18 @@ test('a #fragment target lands below the sticky header', async ({ page }) => {
 test('the nav underline animates without layout', async ({ page }) => {
   await page.goto('/resume/');
   const underline = (selector: string) =>
-    page
-      .locator(selector)
-      .first()
-      .evaluate((link) => {
-        const style = getComputedStyle(link, '::after');
-        return {
-          property: style.transitionProperty,
-          width: link.getBoundingClientRect().width,
-          drawn: Number.parseFloat(style.width) * Number(style.scale.split(' ')[0] ?? 1),
-        };
-      });
+    page.locator(selector).evaluate((link) => {
+      const style = getComputedStyle(link, '::after');
+      return {
+        property: style.transitionProperty,
+        width: link.getBoundingClientRect().width,
+        drawn: Number.parseFloat(style.width) * Number(style.scale.split(' ')[0] ?? 1),
+      };
+    });
   const current = await underline('.nav-link[aria-current="page"]');
   expect(current.property).toBe('scale');
   expect(current.drawn).toBeCloseTo(current.width, 0);
-  const other = await underline('.nav-link:not([aria-current])');
+  const other = await underline('.nav-link[href="/about/"]');
   expect(other.drawn).toBe(0);
 });
 
@@ -93,13 +98,10 @@ test('light brand paint resolves on the root, the card links and the source link
   await page.goto('/portfolio/');
   await expectBrandVars(page, BRAND.navy, BRAND.navyDeep);
 
-  const cardLink = page.locator('.project-card-title a').first();
-  await cardLink.focus();
-  await expect(cardLink).toHaveCSS('color', rgb(BRAND.navy));
+  await expectFocusedColor(featuredCard(page).getByRole('link', { name: FEATURED.title }), BRAND.navy);
 
   const sourceLink = page.locator('.source-link');
-  await sourceLink.focus();
-  await expect(sourceLink).toHaveCSS('color', rgb(BRAND.navyDeep));
+  await expectFocusedColor(sourceLink, BRAND.navyDeep);
   await expect(sourceLink).toHaveCSS('font-family', /Inter/);
 });
 
@@ -109,13 +111,11 @@ test('dark brand paint stays legible in links, navigation, and primary actions',
 
   await expectBrandVars(page, BRAND.onDark.primary, BRAND.onDark.primaryDeep);
 
-  const button = page.locator('.button').first();
+  const button = page.locator(RESUME_BUTTON);
   await expect(button).toHaveCSS('background-color', rgb(BRAND.onDark.primary));
   await expect(button).toHaveCSS('color', rgb(SURFACE.dark));
 
-  const cardLink = page.locator('.project-card-title a').first();
-  await cardLink.focus();
-  await expect(cardLink).toHaveCSS('color', rgb(BRAND.onDark.primary));
+  await expectFocusedColor(featuredCard(page).getByRole('link', { name: FEATURED.title }), BRAND.onDark.primary);
 
   await page.goto('/resume/');
   await expect(page.locator('.nav-link[aria-current="page"]')).toHaveCSS('color', rgb(BRAND.onDark.primary));
@@ -126,14 +126,22 @@ test('dark brand paint stays legible in links, navigation, and primary actions',
 // still and stays hovered; pressed at that same point, it does not move, and the release
 // follows its link.
 for (const control of [
-  { name: 'writeup card', path: '/portfolio/', target: '.project-card', lifted: '.card-surface', lift: '0px -2px', lands: /\/portfolio\/[^/]+\/$/ },
-  { name: 'software card', path: '/portfolio/#software', target: '.software-card', lifted: '.card-surface', lift: '0px -2px' },
-  { name: 'primary button', path: '/', target: '.button:not(.secondary)', lift: '0px -1px', lands: /\/resume\/$/ },
-  { name: 'secondary button', path: '/', target: '.button.secondary', lift: '0px -1px', lands: /\/contact\/$/ },
+  {
+    name: 'writeup card',
+    path: '/portfolio/',
+    target: '.project-card',
+    text: FEATURED.title,
+    lifted: '.card-surface',
+    lift: '0px -2px',
+    lands: /\/portfolio\/[^/]+\/$/,
+  },
+  { name: 'software card', path: '/portfolio/#software', target: '.software-card', text: 'npm i sitedrift', lifted: '.card-surface', lift: '0px -2px' },
+  { name: 'primary button', path: '/', target: RESUME_BUTTON, text: '', lift: '0px -1px', lands: /\/resume\/$/ },
+  { name: 'secondary button', path: '/', target: '.button.secondary', text: '', lift: '0px -1px', lands: /\/contact\/$/ },
 ]) {
   test(`a hovered or pressed ${control.name} does not shift`, async ({ page }) => {
     await page.goto(control.path);
-    const target = page.locator(control.target).first();
+    const target = page.locator(control.target, { hasText: control.text });
     // The element the lift moves: the card's surface, or the button itself.
     const lifted = control.lifted ? target.locator(control.lifted) : target;
     // Centered, so its bottom edge sits inside the viewport rather than on its last row of pixels.
@@ -170,22 +178,18 @@ test('reduced motion disables smooth scrolling and transitions', async ({ page }
   await page.goto('/');
 
   await expect(page.locator('html')).toHaveCSS('scroll-behavior', 'auto');
-  const duration = await page
-    .locator('.button')
-    .first()
-    .evaluate((element) => {
-      const value = getComputedStyle(element).transitionDuration;
-      return Math.max(...value.split(',').map((item) => Number.parseFloat(item) || 0));
-    });
+  const duration = await page.locator(RESUME_BUTTON).evaluate((element) => {
+    const value = getComputedStyle(element).transitionDuration;
+    return Math.max(...value.split(',').map((item) => Number.parseFloat(item) || 0));
+  });
   expect(duration).toBeLessThanOrEqual(0.00001);
 });
 
 test('cover images fill their fixed media boxes', async ({ page }) => {
   await page.goto('/portfolio/');
 
-  const dimensions = await page
+  const dimensions = await featuredCard(page)
     .locator('.project-card-media')
-    .first()
     .evaluate((media) => {
       const image = media.querySelector('img');
       if (!image) throw new Error('Expected project image');

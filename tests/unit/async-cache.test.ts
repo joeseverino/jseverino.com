@@ -4,19 +4,17 @@ import { asyncCache } from '../../src/lib/async-cache.ts';
 
 test('concurrent callers share one load and its successful result', async () => {
   let loads = 0;
-  let finish!: (value: string) => void;
+  const load = Promise.withResolvers<string>();
   const cached = asyncCache(() => {
     loads++;
-    return new Promise<string>((resolve) => {
-      finish = resolve;
-    });
+    return load.promise;
   });
   const first = cached();
   const second = cached();
   assert.equal(first, second);
   await Promise.resolve();
   assert.equal(loads, 1);
-  finish('ready');
+  load.resolve('ready');
   assert.deepEqual(await Promise.all([first, second, cached()]), ['ready', 'ready', 'ready']);
   assert.equal(loads, 1);
 });
