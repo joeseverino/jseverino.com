@@ -13,13 +13,7 @@
     "exactOptionalPropertyTypes": true,
     "noImplicitOverride": true,
     "noFallthroughCasesInSwitch": true,
-    "erasableSyntaxOnly": true,
-    "paths": {
-      "@components/*": ["./src/components/*"],
-      "@layouts/*": ["./src/layouts/*"],
-      "@lib/*": ["./src/lib/*"],
-      "@styles/*": ["./src/styles/*"]
-    }
+    "erasableSyntaxOnly": true
   },
   // tsc type-checks .astro files through Astro's content mapper; a mapper runs code from
   // node_modules, so the command needs --runExternalCode.

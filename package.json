@@ -4,6 +4,12 @@
   "private": true,
   "license": "UNLICENSED",
   "type": "module",
+  "imports": {
+    "#components/*": "./src/components/*",
+    "#layouts/*": "./src/layouts/*",
+    "#lib/*": "./src/lib/*",
+    "#styles/*": "./src/styles/*"
+  },
   "dependencies": {
     "@astrojs/markdown-satteri": "0.5.1",
     "@astrojs/mdx": "8.2.1",
@@ -26,6 +32,7 @@
     "ajv": "8.20.0",
     "branding-engine": "0.9.3",
     "cf": "1.4.0",
+    "chrome-launcher": "1.2.3",
     "esbuild": "0.28.2",
     "fast-check": "5.0.1",
     "html-validate": "11.30.0",

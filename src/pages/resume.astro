@@ -1,8 +1,8 @@
 ---
-import ContentPage from '@layouts/ContentPage.astro';
-import { getPage } from '@lib/content.ts';
-import { site } from '@lib/site.ts';
-import '@styles/documents.css';
+import ContentPage from '#layouts/ContentPage.astro';
+import { getPage } from '#lib/content.ts';
+import { site } from '#lib/site.ts';
+import '#styles/documents.css';
 
 const page = await getPage('resume');
 ---

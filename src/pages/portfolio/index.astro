@@ -1,14 +1,14 @@
 ---
-import BaseLayout from '@layouts/BaseLayout.astro';
-import PageHero from '@components/PageHero.astro';
-import ProjectCard from '@components/ProjectCard.astro';
-import SoftwareCard from '@components/SoftwareCard.astro';
-import SoftwareListItem from '@components/SoftwareListItem.astro';
-import TagIndex from '@components/TagIndex.astro';
-import { groupedTags } from '@components/tag-groups.ts';
-import { getPage, getWriteups } from '@lib/content.ts';
-import { getFeaturedSoftware, getMoreSoftware, getSoftware } from '@lib/software.ts';
-import '@styles/software.css';
+import BaseLayout from '#layouts/BaseLayout.astro';
+import PageHero from '#components/PageHero.astro';
+import ProjectCard from '#components/ProjectCard.astro';
+import SoftwareCard from '#components/SoftwareCard.astro';
+import SoftwareListItem from '#components/SoftwareListItem.astro';
+import TagIndex from '#components/TagIndex.astro';
+import { groupedTags } from '#components/tag-groups.ts';
+import { getPage, getWriteups } from '#lib/content.ts';
+import { getFeaturedSoftware, getMoreSoftware, getSoftware } from '#lib/software.ts';
+import '#styles/software.css';
 
 const page = await getPage('portfolio');
 const writeups = await getWriteups();

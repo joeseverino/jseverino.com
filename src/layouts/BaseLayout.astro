@@ -1,13 +1,13 @@
 ---
 import type { ComponentProps } from 'astro/types';
-import SeoHead from '@components/SeoHead.astro';
-import Header from '@components/Header.astro';
-import Footer from '@components/Footer.astro';
-import SocialIconsDefs from '@components/SocialIconsDefs.astro';
-import { SURFACE } from '@lib/brand.ts';
-import { site } from '@lib/site.ts';
-import { CSP_INLINE_MARKER, INSIGHTS_SCRIPT_ORIGIN } from '@lib/csp.ts';
-import '@styles/base.css';
+import SeoHead from '#components/SeoHead.astro';
+import Header from '#components/Header.astro';
+import Footer from '#components/Footer.astro';
+import SocialIconsDefs from '#components/SocialIconsDefs.astro';
+import { SURFACE } from '#lib/brand.ts';
+import { site } from '#lib/site.ts';
+import { CSP_INLINE_MARKER, INSIGHTS_SCRIPT_ORIGIN } from '#lib/csp.ts';
+import '#styles/base.css';
 // The same file tokens.css declares, so Vite gives both one content-hashed URL.
 import interFont from '../assets/fonts/inter-variable-latin.woff2';
 
@@ -64,8 +64,8 @@ const preconnectOrigins = [INSIGHTS_SCRIPT_ORIGIN, ...preconnect];
     </div>
     <script>
       // Every page runs both, so they ship as one module and one request.
-      import '@components/Header.client.ts';
-      import '@components/ThemeToggle.client.ts';
+      import '#components/Header.client.ts';
+      import '#components/ThemeToggle.client.ts';
     </script>
   </body>
 </html>

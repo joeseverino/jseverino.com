@@ -1,11 +1,12 @@
-// The visual suite's build: the site's own config, rendered from the fixture
-// content tree into its own output and cache dirs so it never collides with
-// the real build. SITE_CONTENT_ROOT must be set in the environment (the
+// The visual suite's build: the site's own config and source, rendered from the
+// fixture content tree. The Cloudflare adapter writes its Build Output under the
+// project root and nowhere else, so this build has a root of its own and never
+// replaces the real one. SITE_CONTENT_ROOT must be set in the environment (the
 // visual Playwright config does it) because content.config.ts reads it.
 import path from 'node:path';
 import type { AstroUserConfig } from 'astro';
 import base from '../../astro.config.ts';
-import { fromCheckoutCache } from '../../src/lib/site-root.ts';
+import { fromCheckoutCache, fromRoot } from '../../src/lib/site-root.ts';
 
 const fixtureRoot = path.resolve(import.meta.dirname, 'content');
 if (path.resolve(process.env.SITE_CONTENT_ROOT ?? '') !== fixtureRoot) {
@@ -14,6 +15,8 @@ if (path.resolve(process.env.SITE_CONTENT_ROOT ?? '') !== fixtureRoot) {
 
 export default {
   ...base,
-  outDir: fromCheckoutCache('dist-visual'),
-  cacheDir: './node_modules/.astro-visual',
+  root: import.meta.dirname,
+  srcDir: fromRoot('src'),
+  publicDir: fromRoot('public'),
+  cacheDir: fromCheckoutCache('astro-visual'),
 } satisfies AstroUserConfig;

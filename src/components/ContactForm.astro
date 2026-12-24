@@ -1,7 +1,7 @@
 ---
 import contactContract from '../../contracts/contact.v1.json' with { type: 'json' };
-import { site } from '@lib/site.ts';
-import { TURNSTILE_SCRIPT_URL } from '@lib/api/turnstile.ts';
+import { site } from '#lib/site.ts';
+import { TURNSTILE_SCRIPT_URL } from '#lib/api/turnstile.ts';
 
 const turnstileSiteKey = import.meta.env.PUBLIC_TURNSTILE_SITE_KEY ?? '';
 const fields = contactContract.request.properties;

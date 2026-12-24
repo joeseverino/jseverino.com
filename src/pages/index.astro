@@ -1,7 +1,7 @@
 ---
-import BaseLayout from '@layouts/BaseLayout.astro';
-import ContentBody from '@components/content/ContentBody.astro';
-import { getPage } from '@lib/content.ts';
+import BaseLayout from '#layouts/BaseLayout.astro';
+import ContentBody from '#components/content/ContentBody.astro';
+import { getPage } from '#lib/content.ts';
 
 const page = await getPage('home');
 ---
