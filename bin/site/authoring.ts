@@ -12,7 +12,7 @@ import { reorderFeatured } from './writeup-store/plan.ts';
 import { listWriteups, technologyCatalog, writeupStore } from './writeup-store/store.ts';
 import { guard } from './writeups.ts';
 
-export async function newWriteup({ slug: requested, out }: { slug: string | undefined; out: Output }): Promise<NewResult> {
+export async function newWriteup({ slug: requested, out }: { slug: string; out: Output }): Promise<NewResult> {
   const slug = assertSlug(requested);
   const vault = vaultRoot();
   const template = path.join(vault, '00 Templates', 'Writeup.md');

@@ -20,10 +20,11 @@ const limit = (value: string | undefined): number | undefined => {
   return n;
 };
 
-export async function contact({ limit: max, pii, out }: { limit: string | undefined; pii: boolean; out: Output }): Promise<ContactResult> {
+const printRow = (out: Output, ...cells: unknown[]): void => out.text(`  ${cells.map(String).join('  ')}`);
+
+export async function contact({ limit: max, pii, out }: { limit?: string; pii: boolean; out: Output }): Promise<ContactResult> {
   const result = await guard(() => contactSubmissions(siteOpsConfig(), { limit: limit(max), includePii: pii }));
-  for (const row of result.results)
-    out.text(`  ${String(row.created_at)}  ${String(row.name)}  ${String(row.email)}  ${String(row.message_preview ?? row.message ?? '')}`);
+  for (const row of result.results) printRow(out, row.created_at, row.name, row.email, row.message_preview ?? row.message ?? '');
   if (result.advisory) out.step('redacted', result.advisory);
   return { ...result, next: null };
 }
@@ -36,8 +37,8 @@ export async function csp({
   out,
 }: {
   count: boolean;
-  limit: string | undefined;
-  directive: string | undefined;
+  limit?: string;
+  directive?: string;
   pii: boolean;
   out: Output;
 }): Promise<CspResult> {
@@ -48,6 +49,6 @@ export async function csp({
     return { mode: 'count', ...counts, next: null };
   }
   const result = await guard(() => cspReports(siteOpsConfig(), { limit: limit(max), directive, includePii: pii }));
-  for (const row of result.results) out.text(`  ${String(row.created_at)}  ${String(row.effective_directive)}  ${String(row.blocked_uri)}`);
+  for (const row of result.results) printRow(out, row.created_at, row.effective_directive, row.blocked_uri);
   return { mode: 'list', ...result, next: null };
 }

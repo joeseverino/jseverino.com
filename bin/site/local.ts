@@ -100,13 +100,13 @@ async function front(script: string, args: string[], { out, what }: { out: Outpu
   return result;
 }
 
-export async function verify({ slug: requested, origin, out }: { slug: string | undefined; origin: string | undefined; out: Output }): Promise<VerifyResult> {
+export async function verify({ slug: requested, origin, out }: { slug: string; origin?: string; out: Output }): Promise<VerifyResult> {
   const slug = assertSlug(requested);
   const result = await front('bin/deploy-verify.ts', ['--slug', slug, ...(origin ? ['--origin', origin] : [])], { out, what: `live verification of ${slug}` });
   return { slug, ...result, next: `site seo ${slug}` };
 }
 
-export async function seo({ page, result: resultOnly, out }: { page: string | undefined; result: boolean; out: Output }): Promise<SeoResult> {
+export async function seo({ page, result: resultOnly, out }: { page: string; result: boolean; out: Output }): Promise<SeoResult> {
   if (!page) throw new SiteError('a page is required', { code: EXIT.usage, fix: 'site seo --help' });
   const result = await front('bin/seo-preview.ts', [...(resultOnly ? ['--result'] : []), page], { out, what: 'seo preview' });
   return { page, ...result, next: null };

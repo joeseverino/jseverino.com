@@ -1,6 +1,6 @@
 // The GitHub repository posture in .github/repo.json against the live repository.
 // bin/github.ts is the CLI; the check / plan / apply flow is bin/lib/drift.ts.
-import { applySteps, changedKeys, fields, type Item, item, pick, type Run, type Step, same } from './drift.ts';
+import { applySteps, changedKeys, compared, fields, type Item, item, objectItem, pick, type Run, type Step, same } from './drift.ts';
 import type { Client } from './github.ts';
 import { absentOn404 } from './rest.ts';
 
@@ -115,27 +115,13 @@ function canonicalRuleset(ruleset: Record<string, unknown>): unknown {
 
 const toggle = (path: string, on: boolean) => ({ method: on ? 'PUT' : 'DELETE', path }) as const;
 
-// A setting compared whole as an object; a drift names the keys that differ and takes one step.
-function objectItem(area: string, name: string, want: Record<string, unknown>, have: Record<string, unknown>, step: Step): Item {
-  return same(want, have)
-    ? item(area, name, want, have, 'ok')
-    : item(area, name, want, have, 'drift', [step], `differs: ${changedKeys(want, have).join(', ')}`);
-}
-
 function repoItems(desired: DesiredState, live: LiveState, base: string): Item[] {
-  const items = Object.entries(desired.settings).map(([key, want]) => {
-    const have = live.repo[key];
-    return same(have, want)
-      ? item('repo', key, want, have, 'ok')
-      : item('repo', key, want, have, 'drift', [{ method: 'PATCH', path: base, body: { [key]: want } }]);
-  });
+  const items = Object.entries(desired.settings).map(([key, want]) =>
+    compared('repo', key, want, live.repo[key], [{ method: 'PATCH', path: base, body: { [key]: want } }]),
+  );
   const topics = [...desired.topics].sort();
   const topicsNow = (Array.isArray(live.repo.topics) ? live.repo.topics.map(String) : []).sort();
-  items.push(
-    same(topics, topicsNow)
-      ? item('repo', 'topics', topics, topicsNow, 'ok')
-      : item('repo', 'topics', topics, topicsNow, 'drift', [{ method: 'PUT', path: `${base}/topics`, body: { names: topics } }]),
-  );
+  items.push(compared('repo', 'topics', topics, topicsNow, [{ method: 'PUT', path: `${base}/topics`, body: { names: topics } }]));
   return items;
 }
 
@@ -145,9 +131,7 @@ function securityItems(desired: DesiredState, live: LiveState, base: string): It
     const want = desired.security[key];
     const have = fields(analysis[key]).status;
     if (have === undefined) return item('security', key, want, null, 'unavailable', [], 'not exposed for this repository');
-    return have === want
-      ? item('security', key, want, have, 'ok')
-      : item('security', key, want, have, 'drift', [{ method: 'PATCH', path: base, body: { security_and_analysis: { [key]: { status: want } } } }]);
+    return compared('security', key, want, have, [{ method: 'PATCH', path: base, body: { security_and_analysis: { [key]: { status: want } } } }]);
   });
   for (const [key, have, path] of [
     ['vulnerability_alerts', live.vulnerabilityAlerts, `${base}/vulnerability-alerts`],
@@ -155,7 +139,7 @@ function securityItems(desired: DesiredState, live: LiveState, base: string): It
     ['immutable_releases', live.immutableReleases, `${base}/immutable-releases`],
   ] as const) {
     const want = desired.security[key];
-    items.push(have === want ? item('security', key, want, have, 'ok') : item('security', key, want, have, 'drift', [toggle(path, want)]));
+    items.push(compared('security', key, want, have, [toggle(path, want)]));
   }
 
   // CodeQL default setup, ahead of the ruleset: its code_scanning rule waits on
@@ -189,15 +173,11 @@ function actionsItems(desired: DesiredState, live: LiveState, base: string): Ite
   ];
   for (const [name, value] of Object.entries(desired.variables)) {
     const have = live.variables[name];
-    items.push(
-      have === value
-        ? item('variables', name, value, have, 'ok')
-        : item('variables', name, value, have, 'drift', [
-            have === undefined
-              ? { method: 'POST', path: `${base}/actions/variables`, body: { name, value } }
-              : { method: 'PATCH', path: `${base}/actions/variables/${name}`, body: { name, value } },
-          ]),
-    );
+    const step: Step =
+      have === undefined
+        ? { method: 'POST', path: `${base}/actions/variables`, body: { name, value } }
+        : { method: 'PATCH', path: `${base}/actions/variables/${name}`, body: { name, value } };
+    items.push(compared('variables', name, value, have, [step]));
   }
   return items;
 }

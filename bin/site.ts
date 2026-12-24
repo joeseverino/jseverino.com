@@ -16,9 +16,13 @@ import { type CommandName, type CommandResults, PROTOCOL_VERSION, type SiteFailu
 
 type Values<O extends ParseArgsOptionsConfig> = ReturnType<typeof parseArgs<{ options: O; allowPositionals: true; strict: true }>>['values'];
 
+// A positional argument by name, in order; a trailing ? makes it optional. Its value joins the options'.
+type Args<A extends readonly string[]> = {
+  [N in A[number] as N extends `${infer Name}?` ? Name : N]: N extends `${string}?` ? string | undefined : string;
+};
+
 interface RunContext<V> {
   values: V;
-  positionals: string[];
   out: Output;
 }
 
@@ -27,16 +31,18 @@ interface Command<R = unknown> {
   usage: string;
   help?: string;
   options?: ParseArgsOptionsConfig;
-  // [min, max] positional arguments; none when absent.
-  positionals?: [number, number];
+  args?: readonly string[];
   // Needs a terminal and prints no result, so --json is a usage error.
   interactive?: boolean;
   run(context: RunContext<Record<string, unknown>>): Promise<R>;
 }
 
-const define = <const O extends ParseArgsOptionsConfig, R>(
-  command: Omit<Command<R>, 'options' | 'run'> & { options?: O; run(context: RunContext<Values<O>>): Promise<R> },
+const define = <const O extends ParseArgsOptionsConfig, const A extends readonly string[], R>(
+  command: Omit<Command<R>, 'options' | 'args' | 'run'> & { options?: O; args?: A; run(context: RunContext<Values<O> & Args<A>>): Promise<R> },
 ): Command<R> => command as Command<R>;
+
+// The [min, max] positional arguments a command takes.
+const positionalBounds = ({ args = [] }: Command): [number, number] => [args.filter((name) => !name.endsWith('?')).length, args.length];
 
 const authoring = () => import('./site/authoring.ts');
 const local = () => import('./site/local.ts');
@@ -74,23 +80,23 @@ const COMMANDS: { [C in CommandName]: Command<CommandResults[C]> } = {
     summary: 'Scaffold a vault writeup from the template (starts published: false)',
     usage: 'site new <slug>',
     help: 'Creates 05 Writeups/<slug>/index.md and images/. The slug becomes /portfolio/<slug>/.',
-    positionals: [1, 1],
-    run: async ({ positionals: [slug], out }) => (await authoring()).newWriteup({ slug, out }),
+    args: ['slug'],
+    run: async ({ values, out }) => (await authoring()).newWriteup({ ...values, out }),
   }),
   validate: define({
     summary: 'Check references, the frontmatter contract, and the catalog; writes nothing',
     usage: 'site validate [<slug>] [--draft]',
     help: 'Without a slug, every published writeup and page. --draft includes unpublished writeups and\ntolerates the two ship-time rules (published: true, published_at).',
     options: { draft: flag },
-    positionals: [0, 1],
-    run: async ({ values, positionals: [slug], out }) => (await authoring()).validate({ slug, draft: values.draft, out }),
+    args: ['slug?'],
+    run: async ({ values, out }) => (await authoring()).validate({ ...values, out }),
   }),
   dev: define({
     summary: 'Run the Astro dev server; --drafts previews unpublished content',
     usage: 'site dev [--drafts] [--host <host>] [--port <port>]',
     help: 'Drafts sync into the gitignored .cache/drafts overlay the dev server reads (SITE_CONTENT_ROOT);\nthe committed snapshot is never touched, so a draft cannot be committed or deployed.',
     options: { drafts: flag, host: { type: 'string' }, port: { type: 'string' } },
-    run: async ({ values, out }) => (await local()).dev({ drafts: values.drafts, host: values.host, port: values.port, out }),
+    run: async ({ values, out }) => (await local()).dev({ ...values, out }),
   }),
   publish: define({
     summary: "Open a pull request with the vault's current public content",
@@ -129,21 +135,16 @@ const COMMANDS: { [C in CommandName]: Command<CommandResults[C]> } = {
       '--timeout bounds the waits for checks and deploy, in minutes (default 30).',
     ].join('\n'),
     options: { timeout: { type: 'string', default: '30' } },
-    positionals: [0, 1],
-    run: async ({ values, positionals: [pr], out }) =>
-      (await import('./site/land.ts')).land({
-        pr,
-        timeoutMs: minutes(values.timeout),
-        out,
-      }),
+    args: ['pr?'],
+    run: async ({ values: { pr, timeout }, out }) => (await import('./site/land.ts')).land({ pr, timeoutMs: minutes(timeout), out }),
   }),
   verify: define({
     summary: 'Verify one writeup on production (or a deployment with --origin)',
     usage: 'site verify <slug> [--origin <url>]',
     help: 'Runs bin/deploy-verify.ts --slug: listed in the sitemap, served with headers, images resolve.',
     options: { origin: { type: 'string' } },
-    positionals: [1, 1],
-    run: async ({ values, positionals: [slug], out }) => (await local()).verify({ slug, origin: values.origin, out }),
+    args: ['slug'],
+    run: async ({ values, out }) => (await local()).verify({ ...values, out }),
   }),
   status: define({
     summary: 'Repository, dependency, vault, build, and open content PR state',
@@ -154,37 +155,37 @@ const COMMANDS: { [C in CommandName]: Command<CommandResults[C]> } = {
     summary: 'Show the home-page featured order, or move one writeup (renumbers 1..N)',
     usage: 'site featured [<slug> <slot|up|down|top|bottom|off>]',
     help: "Rewrites the featured writeups' frontmatter in one transaction. The new order ships on the next site publish.",
-    positionals: [0, 2],
-    run: async ({ positionals: [slug, target], out }) => (await authoring()).featured({ slug, target, out }),
+    args: ['slug?', 'target?'],
+    run: async ({ values, out }) => (await authoring()).featured({ ...values, out }),
   }),
   tech: define({
     summary: 'List technology slugs from the vault catalog, filtered by a query',
     usage: 'site tech [<query>]',
-    positionals: [0, 1],
-    run: async ({ positionals: [query], out }) => (await authoring()).tech({ query, out }),
+    args: ['query?'],
+    run: async ({ values, out }) => (await authoring()).tech({ ...values, out }),
   }),
   seo: define({
     summary: "Preview a built page's search snippet and metadata",
     usage: 'site seo <page> [--result]',
     help: 'Page: a URL, path, page slug, or writeup slug. Reads the last build (mise run build).',
     options: { result: flag },
-    positionals: [1, 1],
-    run: async ({ values, positionals: [page], out }) => (await local()).seo({ page, result: values.result, out }),
+    args: ['page'],
+    run: async ({ values, out }) => (await local()).seo({ ...values, out }),
   }),
   'draft-alt': define({
     summary: "Draft a writeup's cover_alt from its cover image (Claude API)",
     usage: 'site draft-alt <slug>|--all [--apply]',
     help: 'Needs ANTHROPIC_API_KEY. --all drafts for every published writeup missing cover_alt. --apply writes each draft to its cover_alt.',
     options: { all: flag, apply: flag },
-    positionals: [0, 1],
-    run: async ({ values, positionals: [slug], out }) => (await local()).draftAlt({ slug, all: values.all, apply: values.apply, out }),
+    args: ['slug?'],
+    run: async ({ values, out }) => (await local()).draftAlt({ ...values, out }),
   }),
   writeups: define({
     summary: "List the vault's writeups with publish and featured state",
     usage: 'site writeups [--filter all|published|draft|featured]',
     help: 'featured sorts by featured_order, the order the home page renders.',
     options: { filter: { type: 'string', default: 'all' } },
-    run: async ({ values, out }) => (await writeupOps()).writeups({ filter: values.filter, out }),
+    run: async ({ values, out }) => (await writeupOps()).writeups({ ...values, out }),
   }),
   dashboard: define({
     summary: 'Every writeup, the featured order, and the draft gate in one read',
@@ -196,16 +197,16 @@ const COMMANDS: { [C in CommandName]: Command<CommandResults[C]> } = {
     summary: 'Which writeups use a technology slug (and how many are published)',
     usage: 'site tag <slug>',
     help: 'A tag earns a featured slot on the home page only when a published writeup uses it.',
-    positionals: [1, 1],
-    run: async ({ positionals: [slug], out }) => (await writeupOps()).tag({ slug, out }),
+    args: ['slug'],
+    run: async ({ values, out }) => (await writeupOps()).tag({ ...values, out }),
   }),
   prepare: define({
     summary: 'Publish readiness for one writeup: the ship gate plus its featured slot',
     usage: 'site prepare <slug> [--tag-usage]',
     help: '--tag-usage adds how many writeups use each of its technologies.',
     options: { 'tag-usage': flag },
-    positionals: [1, 1],
-    run: async ({ values, positionals: [slug], out }) => (await writeupOps()).prepareWriteup({ slug, tagUsage: values['tag-usage'], out }),
+    args: ['slug'],
+    run: async ({ values, out }) => (await writeupOps()).prepareWriteup({ slug: values.slug, tagUsage: values['tag-usage'], out }),
   }),
   'apply-plan': define({
     summary: 'Apply field updates and the complete featured order in one transaction',
@@ -216,17 +217,17 @@ const COMMANDS: { [C in CommandName]: Command<CommandResults[C]> } = {
       "Fields are the contract's editable ones (site contract). Every file is staged first; any failure rolls back.",
     ].join('\n'),
     options: { file: { type: 'string' } },
-    run: async ({ values, out }) => (await writeupOps()).applyWriteupPlan({ file: values.file, out }),
+    run: async ({ values, out }) => (await writeupOps()).applyWriteupPlan({ ...values, out }),
   }),
   set: define({
     summary: 'Set editable frontmatter fields on one writeup',
     usage: `site set <slug> ${SET_FIELDS.map(([, flag]) => `[--${flag} <value>]`).join(' ')} [--published true|false] [--touch-last-reviewed]`,
     help: 'Rewrites only the changed lines; every other byte of the file is kept. Featured order is site featured.',
     options: SET_OPTIONS,
-    positionals: [1, 1],
-    run: async ({ values, positionals: [slug], out }) =>
+    args: ['slug'],
+    run: async ({ values, out }) =>
       (await writeupOps()).set({
-        slug,
+        slug: values.slug,
         fields: setFields(values),
         touchLastReviewed: values['touch-last-reviewed'],
         out,
@@ -237,8 +238,8 @@ const COMMANDS: { [C in CommandName]: Command<CommandResults[C]> } = {
     usage: 'site link <slug> --label <text> --from <url> --to <url>',
     help: 'Exactly one [label](from) must match; both URLs must be absolute http(s).',
     options: { label: { type: 'string' }, from: { type: 'string' }, to: { type: 'string' } },
-    positionals: [1, 1],
-    run: async ({ positionals: [slug], values: { label, from, to }, out }) => (await writeupOps()).link({ slug, label, from, to, out }),
+    args: ['slug'],
+    run: async ({ values, out }) => (await writeupOps()).link({ ...values, out }),
   }),
   contract: define({
     summary: 'The writeup field contract and its fingerprint',
@@ -250,16 +251,16 @@ const COMMANDS: { [C in CommandName]: Command<CommandResults[C]> } = {
     summary: 'One writeup body rendered as the build renders it',
     usage: 'site render <slug|-> [--document]',
     help: 'Reads 05 Writeups/<slug>/index.md from the vault, or markdown on stdin with -. html is the body the build ships. --document adds document: a self-contained page with the site article layout and styles inlined, for previews (the Obsidian plugin, HQ). Asset paths stay vault-relative.',
-    positionals: [1, 1],
+    args: ['slug'],
     options: { document: flag },
-    run: async ({ positionals: [slug], values: { document }, out }) => (await import('./site/render.ts')).render({ slug, document, out }),
+    run: async ({ values, out }) => (await import('./site/render.ts')).render({ ...values, out }),
   }),
   contact: define({
     summary: 'Recent contact form submissions from D1 (redacted unless --pii)',
     usage: 'site contact [--limit <n>] [--pii]',
     help: 'Needs CLOUDFLARE_API_TOKEN (Account · D1 · Read) and CLOUDFLARE_ACCOUNT_ID (op run). --pii returns full names, emails, and messages and is written to the audit log.',
     options: { limit: { type: 'string' }, pii: flag },
-    run: async ({ values, out }) => (await siteOps()).contact({ limit: values.limit, pii: values.pii, out }),
+    run: async ({ values, out }) => (await siteOps()).contact({ ...values, out }),
   }),
   csp: define({
     summary: 'CSP violation reports from D1: recent rows, or counts by directive',
@@ -271,7 +272,7 @@ const COMMANDS: { [C in CommandName]: Command<CommandResults[C]> } = {
       directive: { type: 'string' },
       pii: flag,
     },
-    run: async ({ values, out }) => (await siteOps()).csp({ count: values.count, limit: values.limit, directive: values.directive, pii: values.pii, out }),
+    run: async ({ values, out }) => (await siteOps()).csp({ ...values, out }),
   }),
   manage: define({
     summary: 'Interactive writeup manager: featured order, publish state, gate issues (needs a terminal)',
@@ -319,7 +320,7 @@ function helpDocument(name: CommandName | undefined): SiteHelp {
       summary: command.summary,
       help: command.help ?? null,
       options: helpOptions(command),
-      positionals: command.positionals ?? [0, 0],
+      positionals: positionalBounds(command),
       ...tail,
     };
   }
@@ -391,11 +392,12 @@ async function runCommand<C extends CommandName>(name: C, rest: string[], json: 
       fix: 'non-interactive callers use site featured, site validate, and site status (each with --json)',
     });
   }
-  const [min, max] = command.positionals ?? [0, 0];
+  const [min, max] = positionalBounds(command);
   if (parsed.positionals.length < min || parsed.positionals.length > max) {
     throw new SiteError(`usage: ${command.usage}`, { code: EXIT.usage, fix: `site ${name} --help` });
   }
-  const result = await command.run({ values: parsed.values, positionals: parsed.positionals, out });
+  const args = (command.args ?? []).map((arg, index) => [arg.replace(/\?$/, ''), parsed.positionals[index]]);
+  const result = await command.run({ values: { ...parsed.values, ...Object.fromEntries(args) }, out });
   if (json) emit<C>(successDocument(name, result));
   return EXIT.ok;
 }

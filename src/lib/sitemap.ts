@@ -1,5 +1,8 @@
 // Walked by the live deploy check and the route spec. read() fetches one document by its <loc>.
-import { tagPath } from './site-config.ts';
+import fs from 'node:fs/promises';
+import { buildOutDir } from './build-output.ts';
+import { SITE_ORIGIN, tagPath } from './site-config.ts';
+import { fromRoot } from './site-root.ts';
 
 const sitemapLocs = (xml: string): string[] => [...xml.matchAll(/<loc>([^<]+)<\/loc>/g)].map(([, loc = '']) => loc);
 
@@ -7,6 +10,14 @@ export async function sitemapUrls(index: string, read: (url: string) => Promise<
   const urls: string[] = [];
   for (const sitemap of sitemapLocs(await read(index))) urls.push(...sitemapLocs(await read(sitemap)));
   return urls;
+}
+
+// The pages the build's sitemap lists, as paths, read from its files.
+export async function builtSitemapPaths(): Promise<string[]> {
+  const read = (url: string) => fs.readFile(fromRoot(buildOutDir, new URL(url, SITE_ORIGIN).pathname), 'utf8');
+  const urls = await sitemapUrls('/sitemap-index.xml', read);
+  if (urls.length === 0) throw new Error(`the sitemap in ${buildOutDir} lists no page`);
+  return urls.map((url) => new URL(url).pathname);
 }
 
 export interface LastmodWriteup {

@@ -53,7 +53,7 @@ export async function showDashboard({ out }: { out: Output }): Promise<Dashboard
   return { ...result, next: null };
 }
 
-export async function tag({ slug: requested, out }: { slug: string | undefined; out: Output }): Promise<TagResult> {
+export async function tag({ slug: requested, out }: { slug: string; out: Output }): Promise<TagResult> {
   const slug = assertSlug(requested);
   const usage = await guard(() => tagUsage(writeupStore(), slug));
   out.text(`${usage.slug}: ${usage.totalMatches} writeups, ${usage.publishedMatches} published`);
@@ -61,15 +61,7 @@ export async function tag({ slug: requested, out }: { slug: string | undefined; 
   return { ...usage, next: null };
 }
 
-export async function prepareWriteup({
-  slug: requested,
-  tagUsage: withTags,
-  out,
-}: {
-  slug: string | undefined;
-  tagUsage: boolean;
-  out: Output;
-}): Promise<PrepareResult> {
+export async function prepareWriteup({ slug: requested, tagUsage: withTags, out }: { slug: string; tagUsage: boolean; out: Output }): Promise<PrepareResult> {
   const slug = assertSlug(requested);
   const readiness = await guard(() => prepare(writeupStore(), slug, { includeTagUsage: withTags }));
   for (const issue of readiness.validation.issues) out.text(`  - ${issue}`);
@@ -84,7 +76,7 @@ export async function prepareWriteup({
   return { ...readiness, next: 'site publish' };
 }
 
-function readPlan(file: string | undefined): WriteupPlan {
+function readPlan(file?: string): WriteupPlan {
   if (file && !fs.existsSync(file)) throw new SiteError(`plan file not found: ${file}`, { code: EXIT.usage, fix: 'site apply-plan --help' });
   const text = fs.readFileSync(file || 0, 'utf8');
   try {
@@ -94,7 +86,7 @@ function readPlan(file: string | undefined): WriteupPlan {
   }
 }
 
-export async function applyWriteupPlan({ file, out }: { file: string | undefined; out: Output }): Promise<ApplyPlanResult> {
+export async function applyWriteupPlan({ file, out }: { file?: string; out: Output }): Promise<ApplyPlanResult> {
   const plan = readPlan(file);
   const result = await guard(() => applyPlan(writeupStore(), plan));
   if (result.noOp) out.ok('no change', 'nothing written');
@@ -108,7 +100,7 @@ export async function set({
   touchLastReviewed,
   out,
 }: {
-  slug: string | undefined;
+  slug: string;
   fields: Record<string, unknown>;
   touchLastReviewed: boolean;
   out: Output;
@@ -130,10 +122,10 @@ export async function link({
   to,
   out,
 }: {
-  slug: string | undefined;
-  label: string | undefined;
-  from: string | undefined;
-  to: string | undefined;
+  slug: string;
+  label?: string;
+  from?: string;
+  to?: string;
   out: Output;
 }): Promise<LinkCommandResult> {
   const slug = assertSlug(requested);

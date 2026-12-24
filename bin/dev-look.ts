@@ -11,10 +11,9 @@ import path from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { pathToFileURL } from 'node:url';
 import { chromium, type Page } from '@playwright/test';
-import { buildOutDir } from '../src/lib/build-output.ts';
 import { errorMessage } from '../src/lib/error-message.ts';
 import { fromCheckoutCache, siteRoot } from '../src/lib/site-root.ts';
-import { sitemapUrls } from '../src/lib/sitemap.ts';
+import { builtSitemapPaths } from '../src/lib/sitemap.ts';
 import { cli, exitWith, positiveInt } from './lib/args.ts';
 import { mapLimit } from './lib/map-limit.ts';
 
@@ -74,11 +73,6 @@ const target = (page: string): Target => {
   const pathname = page.startsWith('/') ? page : `/${page}/`;
   return { label: pathname, path: pathname, status: 200, name: pathname.replace(/^\/|\/$/g, '').replaceAll('/', '-') || 'home' };
 };
-
-async function sitemapPaths(): Promise<string[]> {
-  const read = (url: string) => fs.promises.readFile(path.join(siteRoot, buildOutDir, new URL(url, 'https://site.invalid').pathname), 'utf8');
-  return (await sitemapUrls('/sitemap-index.xml', read)).map((url) => new URL(url).pathname);
-}
 
 const freePort = async (): Promise<number> => {
   const probe = http.createServer().listen(0, '127.0.0.1');
@@ -218,7 +212,7 @@ async function look(): Promise<number> {
   const probe = values.eval ? (await import(pathToFileURL(path.resolve(process.env.MISE_ORIGINAL_CWD ?? '', values.eval)).href)).default : undefined;
   if (values.eval && typeof probe !== 'function') throw new Error(`--eval: ${values.eval} exports no default function`);
 
-  const pages = positionals.includes('all') ? [...(await sitemapPaths()), NOT_FOUND] : positionals;
+  const pages = positionals.includes('all') ? [...(await builtSitemapPaths()), NOT_FOUND] : positionals;
   const targets = [...new Map(pages.map((page) => [target(page).path, target(page)])).values()];
 
   fs.rmSync(outDir, { recursive: true, force: true });

@@ -41,6 +41,8 @@ interface Workflow {
 
 const yaml = <T>(file: string): T => load(fs.readFileSync(fromRoot(file), 'utf8')) as T;
 const workflows = fs.readdirSync(fromRoot('.github/workflows')).map((file) => ({ file, workflow: yaml<Workflow>(`.github/workflows/${file}`) }));
+const jobs = workflows.flatMap(({ file, workflow }) => Object.entries(workflow.jobs).map(([id, job]) => ({ id, job, workflow, where: `${file}: job ${id}` })));
+const secretJobs = jobs.filter(({ job }) => JSON.stringify(job).includes('secrets.'));
 
 // deploy-verify and `site land` wait on main's commit for the check-run the deploy opens.
 test('the deploy check-run the workflow opens is the one main is waited on for', () => {
@@ -61,9 +63,7 @@ test("the PR comment runs from the default branch's checkout", () => {
 // A workflow_run job's own check-run lands on the default branch's commit, which is often the
 // deployed one, so a job sharing the name would satisfy the wait before anything deployed.
 test('no workflow job is named like the deploy check', () => {
-  for (const { file, workflow } of workflows) {
-    for (const [id, job] of Object.entries(workflow.jobs)) assert.notEqual(job.name ?? id, DEPLOY_CHECK, `${file}: job ${id}`);
-  }
+  for (const { id, job, where } of jobs) assert.notEqual(job.name ?? id, DEPLOY_CHECK, where);
 });
 
 // Every run of a workflow ci starts is otherwise titled by the workflow's name alone.
@@ -76,23 +76,16 @@ test('a workflow ci starts is titled by the ci run it ships', () => {
 // A package's install script would run beside the secret; package.json's allowScripts is no
 // defense once a dependency is compromised.
 test('a job that holds a secret runs no package install script', () => {
-  for (const { file, workflow } of workflows) {
-    for (const [id, job] of Object.entries(workflow.jobs)) {
-      if (!JSON.stringify(job).includes('secrets.')) continue;
-      assert.equal(job.env?.npm_config_ignore_scripts ?? workflow.env?.npm_config_ignore_scripts, 'true', `${file}: job ${id}`);
-    }
+  for (const { job, workflow, where } of secretJobs) {
+    assert.equal(job.env?.npm_config_ignore_scripts ?? workflow.env?.npm_config_ignore_scripts, 'true', where);
   }
 });
 
 // The Cloudflare token never shares a job with a token that can sign an attestation or write
 // the repository, so a compromised deploy step can neither forge provenance nor rewrite dist.
 test('no job holds both a secret and a write to the repository or an attestation', () => {
-  const writes = ['contents', 'id-token', 'attestations'];
-  for (const { file, workflow } of workflows) {
-    for (const [id, job] of Object.entries(workflow.jobs)) {
-      if (!JSON.stringify(job).includes('secrets.')) continue;
-      for (const scope of writes) assert.notEqual(job.permissions?.[scope], 'write', `${file}: job ${id} holds ${scope}: write`);
-    }
+  for (const { job, where } of secretJobs) {
+    for (const scope of ['contents', 'id-token', 'attestations']) assert.notEqual(job.permissions?.[scope], 'write', `${where} holds ${scope}: write`);
   }
 });
 
@@ -110,13 +103,9 @@ test('a job that installs no packages runs no script that imports one', () => {
     ...nodeScripts(run),
     ...[...run.matchAll(/\bmise\s+run\s+(?:-\S+\s+)*([^\s-]\S*)/g)].flatMap((match) => taskScripts(match[1] ?? '')),
   ];
-  const packageFree = workflows.flatMap(({ file, workflow }) =>
-    Object.entries(workflow.jobs)
-      .filter(([, job]) => job.steps?.some((step) => step.with?.install === 'false'))
-      .flatMap(([id, job]) =>
-        (job.steps ?? []).flatMap((step) => (step.run ? scripts(step.run) : [])).map((script) => ({ job: `${file}: job ${id}`, script })),
-      ),
-  );
+  const packageFree = jobs
+    .filter(({ job }) => job.steps?.some((step) => step.with?.install === 'false'))
+    .flatMap(({ job, where }) => (job.steps ?? []).flatMap((step) => (step.run ? scripts(step.run) : [])).map((script) => ({ job: where, script })));
   assert.ok(
     packageFree.some(({ script }) => script.endsWith('bin/publish-dist.ts')),
     'the dist job is among those read',

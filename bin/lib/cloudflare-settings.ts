@@ -22,7 +22,7 @@ import type {
   Widget,
   Zone,
 } from './cloudflare-types.ts';
-import { applySteps, type Call, changedKeys, fields, type Item, item, pick, type Run, same } from './drift.ts';
+import { applySteps, type Call, changedKeys, compared, fields, type Item, item, objectItem, pick, type Run, same } from './drift.ts';
 
 const FIREWALL_PHASE = 'http_request_firewall_custom';
 // Custom rules allowed in the phase, dashboard rules included.
@@ -200,10 +200,8 @@ const BOT_MANAGEMENT_KEPT = ['ai_bots_protection', 'content_bots_protection', 'c
 // live values of `kept`.
 function putItem(area: string, name: string, want: Record<string, unknown>, live: Record<string, unknown> | null, kept: readonly string[] = []): Item {
   if (!live) return item(area, name, want, null, 'unavailable', [], 'not exposed for this zone');
-  const have = pick(live, Object.keys(want));
-  if (same(have, want)) return item(area, name, want, have, 'ok');
   const body = { ...pick(live, kept), ...want };
-  return item(area, name, want, have, 'drift', [{ method: 'PUT', path: `/zones/:zone/${name}`, body }], `differs: ${changedKeys(want, have).join(', ')}`);
+  return objectItem(area, name, want, pick(live, Object.keys(want)), { method: 'PUT', path: `/zones/:zone/${name}`, body });
 }
 
 // Dashboard rules count against the limit, so the check is on the phase's total.
@@ -339,11 +337,7 @@ function schemaValidationItems(desired: DesiredState, live: LiveState, openapi: 
     );
   } else {
     const have = live.operationSettings?.mitigation_action ?? null;
-    items.push(
-      have === sv.action
-        ? item('api-shield', name, sv.action, have, 'ok')
-        : item('api-shield', name, sv.action, have, 'drift', [{ use: { operation: live.operation.operation_id } }, setAction]),
-    );
+    items.push(compared('api-shield', name, sv.action, have, [{ use: { operation: live.operation.operation_id } }, setAction]));
   }
 
   const override = live.validationSettings?.validation_override_mitigation_action ?? null;

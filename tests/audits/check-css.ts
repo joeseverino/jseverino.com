@@ -1,12 +1,12 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { filesUnder } from '../../src/lib/files-under.ts';
 import { siteRoot } from '../../src/lib/site-root.ts';
 import { abort, finish } from './lib.ts';
 
 const srcDir = path.join(siteRoot, 'src');
 const listFiles = (dir: string, pattern: RegExp): string[] =>
-  fs
-    .readdirSync(dir, { recursive: true, encoding: 'utf8' })
+  filesUnder(dir)
     .filter((file) => pattern.test(file))
     .map((file) => path.join(dir, file));
 
