@@ -139,7 +139,7 @@ Encodes are cached in `ASTRO_CACHE_DIR`, under the shared cache root, so a build
 
 ## 11. Build output
 
-`mise run build` writes Cloudflare's Build Output under `.cloudflare/output/v1/`: the Worker's config and bundle, and the static site in its assets directory, which `astro preview` serves and `cf` deploys. [`src/lib/build-output.ts`](../src/lib/build-output.ts) is the one place that names the paths; the CI jobs that install no packages import it, so it writes them out, and a unit test holds them to Cloudflare's own `@cloudflare/build-output-utils`. [`bin/build-static.ts`](../bin/build-static.ts) writes the content index, runs `astro build`, then fills the CSP. Production ships that build unchanged, and a preview wraps it afterwards (`mise run preview:wrap`, [Deployment Preview Review](./Deployment-Preview-Review.md)). `astro build` runs with `--silent`, so a passing build prints only the content index and CSP lines and a failing one still prints Astro's error; `--timings` keeps Astro's log, and `site --json` switches it to Astro's JSON logger ([Site CLI](./Site-CLI.md)).
+`mise run build` writes Cloudflare's Build Output under `.cloudflare/output/v1/`: the Worker's config and bundle, and the static site in its assets directory, which `astro preview` serves and `cf` deploys. [`src/lib/build-output.ts`](../src/lib/build-output.ts) is the one place that names the paths; the CI jobs that install no packages import it, so it writes them out, and a unit test holds them to Cloudflare's own `@cloudflare/build-output-utils`. [`bin/build-static.ts`](../bin/build-static.ts) runs `astro build`, then fills the CSP. Production ships that build unchanged, and a preview wraps it afterwards (`mise run preview:wrap`, [Deployment Preview Review](./Deployment-Preview-Review.md)). `astro build` runs with `--silent`, so a passing build prints only the CSP line and a failing one still prints Astro's error; `--timings` keeps Astro's log, and `site --json` switches it to Astro's JSON logger ([Site CLI](./Site-CLI.md)).
 
 ```text
 .cloudflare/output/v1/workers/default/
@@ -149,7 +149,6 @@ Encodes are cached in `ASTRO_CACHE_DIR`, under the shared cache root, so a build
     ├── _astro/                     # fingerprinted bundles, stylesheets, encoded images and the font
     ├── _headers                    # response headers, the CSP written at build
     ├── _redirects                  # redirects, copied from public/
-    ├── content-index.json          # writeup index for HQ, generated at build
     ├── .well-known/
     │   ├── security.txt            # clear-signed RFC 9116 disclosure pointer
     │   └── openpgpkey/             # WKD public key for encrypted vulnerability reports

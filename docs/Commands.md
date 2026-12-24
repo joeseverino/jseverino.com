@@ -31,11 +31,10 @@ Updating the visual baselines follows
 and then `browser`: every gate the pipeline runs.
 
 **`mise run build`**: the build every deploy ships (`bin/build-static.ts`):
-the writeup index (`public/content-index.json`, gitignored), `astro build`,
-then the CSP hashes. CI builds once and the `deploy` workflow ships that
-artifact, so production and a preview start from the same bytes; a preview is
-wrapped afterwards by `mise run preview:wrap`. `mise run build --timings`
-profiles the Astro build.
+`astro build`, then the CSP hashes. CI builds once and the `deploy` workflow
+ships that artifact, so production and a preview start from the same bytes; a
+preview is wrapped afterwards by `mise run preview:wrap`.
+`mise run build --timings` profiles the Astro build.
 
 **`mise run preview`**: serves the most recent build through the local Worker
 runtime, the way the Playwright suites consume it.

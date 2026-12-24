@@ -32,7 +32,5 @@ mise.local.toml
 # Logs
 *.log
 
-# Generated at build from src/content/writeups (see bin/make-content-index.ts)
-public/content-index.json
 
 CLAUDE.local.md
