@@ -21,6 +21,9 @@
       "@styles/*": ["./src/styles/*"]
     }
   },
+  // tsc type-checks .astro files through Astro's content mapper; a mapper runs code from
+  // node_modules, so the command needs --runExternalCode.
+  "contentMappers": [{ "package": "@astrojs/ts-content-mapper", "extensions": [".astro"] }],
   // The Worker's entry points and its runtime types compile in src/tsconfig.worker.json.
   "exclude": ["dist", "node_modules", "public", "src/pages/api", "src/integrations/sitedrift-route.ts"]
 }

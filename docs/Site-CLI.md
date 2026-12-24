@@ -39,10 +39,8 @@ Every non-interactive command:
   result carries `background: true` with the server's `url` and `pid`.
 - with `--json`, sets `SITE_JSON=1` for every process the command starts.
   Under it, [`bin/build-static.ts`](../bin/build-static.ts) runs
-  `astro build --json` and the astro-check audit runs `astro check --json`,
-  so Astro logs one `{message,label,level}` JSON line per event.
-  `@astrojs/check` still prints its diagnostics and the `Result (N files)`
-  summary as text. Without `--json`, output is unchanged.
+  `astro build --json`, so Astro logs one `{message,label,level}` JSON line
+  per event. Without `--json`, output is unchanged.
 - with `--help --json` (or `site help [<command>] --json`), prints the usage
   as one `SiteHelp` document: usage, options, positional bounds, exit codes,
   and for `site help` every command with an `interactive` flag;

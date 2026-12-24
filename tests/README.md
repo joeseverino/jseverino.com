@@ -30,7 +30,7 @@ local gates through the pull request's CI and preview to production.
 
 | Gate | Runs | Covers |
 | :--- | :--- | :--- |
-| `mise run fast` | local | the static gates: duplication, types, repository policy, docs, CSS lint, unit tests, `astro check`, the draft guard |
+| `mise run fast` | local | the static gates: duplication, types, repository policy, docs, CSS lint, unit tests, the draft guard |
 | `mise run check` | local and CI (`build`) | the static gates, the production build, then page and image weight, internal links, structural HTML, the built headers, and SEO |
 | `mise run browser` | local and CI (`e2e`, `visual`, `edge`) | one build, then the cross-browser, visual, and edge runtime suites, one at a time |
 | `mise run deploy:verify` | after a deploy | live headers and CSP hash coverage of inline code, sitemap 200s, a real 404, the contact gate, `security.txt` parity; on production also remote CI status and open CodeQL alerts |

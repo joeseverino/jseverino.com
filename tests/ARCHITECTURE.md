@@ -176,7 +176,7 @@ or a row for a file that is gone, fails the gate.
   listeners and type escapes under `src/`, and
   [`vacuous-assertions.grit`](./vacuous-assertions.grit) an inequality that
   passes for any result under `tests/`.
-- jactionlint and zizmor hold the workflows: a timeout on every job, no
+- arbitre and zizmor hold the workflows: a timeout on every job, no
   `-latest` runner, every action pinned to a SHA.
 
 ## Adding a new audit

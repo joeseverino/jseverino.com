@@ -8,7 +8,7 @@ import { stripVTControlCharacters } from 'node:util';
 const MINUTE_MS = 60_000;
 const DEFAULT_TIMEOUT_MS = 5 * MINUTE_MS;
 
-// `site --json` sets SITE_JSON=1 so the static build and astro-check pass `--json` to Astro.
+// `site --json` sets SITE_JSON=1 so the static build passes `--json` to Astro.
 export const JSON_LOGS_ENV = 'SITE_JSON';
 export const jsonLogs = (env: NodeJS.ProcessEnv = process.env): boolean => env[JSON_LOGS_ENV] === '1';
 // A cold content sync re-encodes every image; callers pass this explicitly.

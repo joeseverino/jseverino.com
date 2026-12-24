@@ -9,7 +9,7 @@ export default defineConfig({
     name: SITE.worker,
     // The edge suite, `astro dev` and production all run this date. checks:repo-policy holds it
     // within 90 days of the newest date the installed workerd supports.
-    compatibilityDate: '2026-10-12',
+    compatibilityDate: '2026-12-17',
     // Production is served only on the custom domain, never on a workers.dev alias.
     workersDev: false,
     // Each uploaded version and each pull request's alias gets a workers.dev preview URL, behind

@@ -23,16 +23,17 @@ this repository's rules, each with a `description`:
   and the Playwright image the `e2e` job runs in move together, majors included,
   since the image's browsers serve only the release of the same version.
 - Each major comes on its own, except the holds below, which are disabled.
-- Renovate's mise manager moves each mise tool, Node, npm and Renovate's own
-  validator included, across `mise.toml` and `mise.lock` together.
+- Renovate's mise manager moves each mise tool, Node and npm included, across
+  `mise.toml` and `mise.lock` together.
+- npm itself keeps a lockfile refresh to the same 7 days
+  (`minimumReleaseAgePackageManagerSync`), so lock file maintenance opens on
+  schedule.
 - Commits go through GitHub's API, so they carry the signature the `main`
   ruleset requires. Nothing merges on its own: each pull request runs the
   required checks and is merged like any other.
 
-`mise run checks:renovate` checks a change to the file with Renovate's own
-validator: the `npm:renovate` tool `mise.toml` pins, whose dependency graph
-mise locks under `.mise/locks/`, with the RE2 engine Renovate compiles regexes
-with in production. `mise run checks:lock` fails, offline,
+Renovate validates the file on every run and opens an issue in the repository
+when it is wrong. `mise run checks:lock` fails, offline,
 when `mise.lock` lacks a tool `mise.toml` pins or the URL and checksum a locked
 install needs, which CI's install would otherwise refuse first.
 
@@ -73,12 +74,10 @@ and the `satteri` hold caps its 0.x line.
 ## Bridges
 
 A dependent that lags a package's newest release gets a bridge in place of a
-hold, so the repository runs the newest: the vendor's alias pair, or an npm
-override in `package.json`.
+hold, so the repository runs the newest: an npm override in `package.json`.
 
 | Package | Bridge | Remove when |
 | :--- | :--- | :--- |
-| `typescript` | `typescript` is the alias `npm:@typescript/typescript6` and `@typescript/native` is `npm:typescript@7`: `tsc` is TypeScript 7, and `@astrojs/check`, which declares `typescript ^5.0.0 \|\| ^6.0.0` and loads the compiler API 7.0 does not ship, imports 6. | `@astrojs/check` supports TypeScript 7, or TypeScript 7.1 ships its compiler API. |
 | `sharp` | `miniflare` pins `sharp` exactly, behind the root release. `overrides` gives it `$sharp`, the root pin, so one copy installs. | `miniflare` pins the root `sharp` or a newer one. |
 
 ## One copy of each toolchain package

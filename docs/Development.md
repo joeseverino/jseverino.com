@@ -64,7 +64,8 @@ Everything is TypeScript, run directly by Node 26, which strips the types: no
 build step and no loader. Syntax Node cannot strip (enums, namespaces, parameter
 properties) is out, so `erasableSyntaxOnly` is on and every relative import
 names its `.ts` file. `mise run checks:types` is the one strict
-check over the repo; `astro check` covers the `.astro` files. Shared logic lives
+check over the repo, `.astro` files included: `tsc` reads them through
+`@astrojs/ts-content-mapper`. Shared logic lives
 once, in `bin/lib/`, `src/lib/`, or a test helper, and the
 gate fails on duplicated code.
 

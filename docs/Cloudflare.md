@@ -336,8 +336,7 @@ token.
 
 The adapter's Vite plugin writes the `Env` interface and the Workers runtime
 types for that compatibility date into `.cloudflare/types/index.d.ts` whenever
-Astro loads its config: `astro sync`, `astro check`, `astro dev` and
-`astro build`. The file is gitignored, and every task that type-checks starts
-with one of those, so the types follow every config or `workerd` change.
+Astro loads its config: `astro sync`, `astro dev` and `astro build`. The file
+is gitignored, and every task that type-checks starts with one of those, so the types follow every config or `workerd` change.
 [`tsconfig.worker.json`](../src/tsconfig.worker.json) compiles the on-demand routes
 under them, apart from the Node and DOM program.

@@ -390,11 +390,11 @@ ships to visitors:
   a feature branch receives the review wrapper with the CSP filled again,
   `main`'s build is left as the adapter wrote it, and a deploy config the
   adapter would not write is refused.
-- **Workflow lint** runs jactionlint's correctness profile (actionlint's
+- **Workflow lint** runs arbitre's correctness profile (actionlint's
   checks, with shellcheck on every `run:` script) and its `missing-timeout`
   and `mutable-runner-label` rules, which hold the timeouts and runner labels
   above, in `mise run fast` (`checks:actionlint`,
-  [`.github/jactionlint.yaml`](../.github/jactionlint.yaml)).
+  [`.github/arbitre.yaml`](../.github/arbitre.yaml)).
 - **Workflow audit** runs zizmor over every workflow and action in
   `mise run fast` (`checks:workflows`): actions pinned to commit SHAs,
   permissions, template injection, credential persistence, and dangerous

@@ -23,11 +23,8 @@
     "config": ["tests/playwright*.config.ts"]
   },
   "ignoreDependencies": [
-    // Command-line tools the gates under mise-tasks/ run: astro check
-    // (checks:astro), tsc (checks:types), html-validate (built:html), jscpd
-    // (checks:duplication).
-    "@astrojs/check",
-    "@typescript/native",
+    // Command-line tools the gates under mise-tasks/ run: html-validate
+    // (built:html), jscpd (checks:duplication).
     "html-validate",
     "jscpd"
   ],
