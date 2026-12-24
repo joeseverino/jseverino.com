@@ -1,16 +1,13 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
-import { after, test } from 'node:test';
+import { test } from 'node:test';
 import { pathToFileURL } from 'node:url';
 import { siteRoot } from '../../src/lib/site-root.ts';
-import { scratchDirs, write } from './helpers/fs.ts';
-
-const scratch = scratchDirs('cover-alt-test-');
-after(scratch.cleanup);
+import { tempDir, write } from './helpers/fs.ts';
 
 test('bulk cover-alt generation skips unpublished metadata before reading images or calling the API', () => {
-  const vault = scratch.make();
+  const vault = tempDir('cover-alt-test-');
   // Only a literal `published: true` publishes, so each of these is skipped.
   const unpublished = [
     ['draft', 'false'],
@@ -33,7 +30,7 @@ test('bulk cover-alt generation skips unpublished metadata before reading images
 });
 
 test('unusable replies and request failures are reported per slug, never applied, and fail the run', () => {
-  const vault = scratch.make();
+  const vault = tempDir('cover-alt-test-');
   for (const slug of ['truncated', 'offline']) {
     write(path.join(vault, '05 Writeups', slug, 'index.md'), `---\ntitle: ${slug}\npublished: true\ncover_image: ./cover.png\n---\nBody\n`);
     write(path.join(vault, '05 Writeups', slug, 'cover.png'), 'not really a png');

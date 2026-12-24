@@ -83,5 +83,5 @@ test('sticky header gains a shadow after scrolling', async ({ page }) => {
   await page.evaluate(() => window.scrollTo(0, 200));
 
   // The shadow is always drawn and only its color fades in, so the scroll state is the promise.
-  await expect.poll(() => page.getByRole('banner').evaluate((header) => getComputedStyle(header, '::before').getPropertyValue('--header-scroll'))).toBe('1');
+  await expect(page.getByRole('banner')).toHaveCSS('--header-scroll', '1', { pseudo: 'before' });
 });

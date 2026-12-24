@@ -40,7 +40,7 @@ for (const colorScheme of ['light', 'dark'] as const) {
       await expect(dialog).toBeVisible();
       // The dialog fades in; axe computes contrast through opacity, so a scan
       // mid-fade fails color-contrast on the caption. Scan the settled state.
-      await expect.poll(() => dialog.evaluate((el) => getComputedStyle(el).opacity)).toBe('1');
+      await expect(dialog).toHaveCSS('opacity', '1');
       // Only time-based animations finish; a scroll-driven one (a scroller's end fade) runs as long as its scroller.
       await page.evaluate(() =>
         Promise.all(

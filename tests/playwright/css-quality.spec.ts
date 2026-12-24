@@ -7,10 +7,9 @@ import { anyWriteup } from './helpers/writeups.ts';
 
 // The brand primary pair the page resolves on <html>.
 async function expectBrandVars(page: Page, primary: string, deep: string): Promise<void> {
-  const declared = (property: string) =>
-    page.locator('html').evaluate((element, name) => getComputedStyle(element).getPropertyValue(name).trim().toLowerCase(), property);
-  expect(await declared('--color-primary')).toBe(primary.toLowerCase());
-  expect(await declared('--color-primary-deep')).toBe(deep.toLowerCase());
+  const html = page.locator('html');
+  await expect(html).toHaveCSS('--color-primary', new RegExp(`^${primary}$`, 'i'));
+  await expect(html).toHaveCSS('--color-primary-deep', new RegExp(`^${deep}$`, 'i'));
 }
 
 // Astro merges a page's own sheet into its <style> in an order of its choosing, so the
@@ -101,7 +100,7 @@ test('light brand paint resolves on the root, the card links and the source link
   const sourceLink = page.locator('.source-link');
   await sourceLink.focus();
   await expect(sourceLink).toHaveCSS('color', rgb(BRAND.navyDeep));
-  expect(await sourceLink.evaluate((element) => getComputedStyle(element).fontFamily)).toContain('Inter');
+  await expect(sourceLink).toHaveCSS('font-family', /Inter/);
 });
 
 test('dark brand paint stays legible in links, navigation, and primary actions', async ({ page }) => {

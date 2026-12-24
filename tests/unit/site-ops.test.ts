@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { after, beforeEach, describe, test } from 'node:test';
+import { beforeEach, describe, test } from 'node:test';
 import {
   abbreviateName,
   contactSubmissions,
@@ -12,12 +12,10 @@ import {
   type SiteOpsConfig,
   SiteOpsError,
 } from '../../bin/site/site-ops.ts';
-import { scratchDirs, write } from './helpers/fs.ts';
-
-const scratch = scratchDirs('site-ops-');
+import { tempDir, write } from './helpers/fs.ts';
 
 function config(overrides: Partial<SiteOpsConfig> = {}): SiteOpsConfig {
-  const root = scratch.make();
+  const root = tempDir('site-ops-');
   return {
     d1Database: 'jseverino-contact',
     auditLog: path.join(root, 'state', 'audit.log'),
@@ -27,8 +25,6 @@ function config(overrides: Partial<SiteOpsConfig> = {}): SiteOpsConfig {
     ...overrides,
   };
 }
-
-after(scratch.cleanup);
 
 describe('redaction helpers', () => {
   test('emails keep the domain, names abbreviate, previews collapse', () => {

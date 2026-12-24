@@ -1,19 +1,16 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { after, test } from 'node:test';
+import { test } from 'node:test';
 import { buildCsp, PLACEHOLDERS } from '../../bin/build-csp.ts';
 import { CSP_INLINE_MARKER, hashSource } from '../../src/lib/csp.ts';
-import { scratchDirs, write } from './helpers/fs.ts';
-
-const scratch = scratchDirs('build-csp-');
-after(scratch.cleanup);
+import { tempDir, write } from './helpers/fs.ts';
 
 const page = (extra = '') => `<html><head><script nonce="${CSP_INLINE_MARKER}">theme()</script><style>body{}</style></head><body>${extra}</body></html>`;
 const headers = `/*\n  Content-Security-Policy: __CSP__\n  Reporting-Endpoints: __REPORTING_ENDPOINTS__\n\n/contact/*\n  ! Content-Security-Policy\n  Content-Security-Policy: __CSP_CONTACT__\n  Content-Security-Policy-Report-Only: __TT_REPORT_ONLY__\n`;
 
 function dist(pages: Record<string, string>): string {
-  const dir = path.join(scratch.make(), 'client');
+  const dir = path.join(tempDir('build-csp-'), 'client');
   write(path.join(dir, '_headers'), headers);
   for (const [name, html] of Object.entries(pages)) write(path.join(dir, name), html);
   return dir;

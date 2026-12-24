@@ -8,17 +8,15 @@ import type { AddressInfo } from 'node:net';
 import path from 'node:path';
 import { after, test } from 'node:test';
 import { devLock, headStatus, servingDevServer } from '../../bin/site/dev-server.ts';
-import { scratchDirs } from './helpers/fs.ts';
+import { tempDir } from './helpers/fs.ts';
 
 const server = http.createServer((request, response) =>
   (request.url === '/moved' ? response.writeHead(301, { location: '/' }) : response.writeHead(204)).end(),
 );
 await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
 const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}/`;
-const dirs = scratchDirs('dev-server-');
 after(() => {
   server.close();
-  dirs.cleanup();
 });
 
 // A port nothing listens on: one the kernel handed out, then closed.
@@ -31,7 +29,7 @@ const closedUrl = async (): Promise<string> => {
 };
 
 function root(lock?: unknown): string {
-  const dir = dirs.make();
+  const dir = tempDir('dev-server-');
   if (lock !== undefined) {
     fs.mkdirSync(path.join(dir, '.astro'));
     fs.writeFileSync(path.join(dir, '.astro/dev.json'), typeof lock === 'string' ? lock : JSON.stringify(lock));

@@ -4,16 +4,13 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
-import { after, test } from 'node:test';
+import { test } from 'node:test';
 import { stripVTControlCharacters } from 'node:util';
 import { siteRoot } from '../../src/lib/site-root.ts';
-import { scratchDirs, write } from './helpers/fs.ts';
-
-const scratch = scratchDirs('site-manage-');
-after(scratch.cleanup);
+import { tempDir, write } from './helpers/fs.ts';
 
 function makeVault(): string {
-  const vault = path.join(scratch.make(), 'vault');
+  const vault = path.join(tempDir('site-manage-'), 'vault');
   write(path.join(vault, '00 Templates/Writeup.md'), '---\ntitle: {{title}}\npublished: false\n---\nBody\n');
   write(path.join(vault, '06 Pages/_technology-groups.md'), '## Tools\n\n| Slug | Label | Featured |\n| --- | --- | --- |\n| astro | Astro | |\n');
   write(
@@ -83,14 +80,9 @@ test('a scaffold created during the session can be edited and saved without a st
   assert.match(fs.readFileSync(path.join(vault, '05 Writeups/gamma/index.md'), 'utf8'), /^title: New title$/m);
 });
 
-test('a scaffold does not absorb an outside edit made after the session loaded', async (t) => {
+test('a scaffold does not absorb an outside edit made after the session loaded', async () => {
   const vault = makeVault();
-  const saved = process.env.VAULT_DIR;
   process.env.VAULT_DIR = vault;
-  t.after(() => {
-    if (saved === undefined) delete process.env.VAULT_DIR;
-    else process.env.VAULT_DIR = saved;
-  });
   const { load, createWriteup } = await import('../../bin/site/manage-model.ts');
   const model = await load();
   const loaded = model.sourceFingerprint;

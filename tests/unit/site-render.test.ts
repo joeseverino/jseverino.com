@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
 import path from 'node:path';
-import { after, before, test } from 'node:test';
+import { before, test } from 'node:test';
 import { createOutput, SiteError } from '../../bin/site/cli.ts';
 import { render } from '../../bin/site/render.ts';
 import { tempDir, write } from './helpers/fs.ts';
@@ -9,19 +8,11 @@ import { tempDir, write } from './helpers/fs.ts';
 const out = createOutput({ quiet: true });
 const MARKDOWN = '---\ntitle: Demo\npublished: false\n---\n\n## Setup\n\nRun **this** first.\n';
 let vault = '';
-let saved: string | undefined;
 
 before(() => {
   vault = tempDir('site-render-');
   write(path.join(vault, '05 Writeups', 'demo-writeup', 'index.md'), MARKDOWN);
-  saved = process.env.VAULT_DIR;
   process.env.VAULT_DIR = vault;
-});
-
-after(() => {
-  if (saved === undefined) delete process.env.VAULT_DIR;
-  else process.env.VAULT_DIR = saved;
-  fs.rmSync(vault, { recursive: true, force: true });
 });
 
 test('renders a vault writeup body without its frontmatter', async () => {

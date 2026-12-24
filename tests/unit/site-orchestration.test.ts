@@ -5,7 +5,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { after, before, beforeEach, describe, test } from 'node:test';
+import { before, beforeEach, describe, mock, test } from 'node:test';
 import { git } from '../../bin/lib/git.ts';
 import { createOutput, SiteError } from '../../bin/site/cli.ts';
 import { land } from '../../bin/site/land.ts';
@@ -16,7 +16,6 @@ import { tempDir, write } from './helpers/fs.ts';
 const out = createOutput({ quiet: true });
 const NOW = Temporal.PlainDateTime.from('2026-10-02T14:05');
 const BRANCH = 'content/2026-10-02-1405';
-const saved: Record<string, string | undefined> = {};
 let tmp = '';
 
 const GH_STUB = `#!/usr/bin/env node
@@ -43,7 +42,6 @@ process.exit(1);
 `;
 
 const STUB_TOKEN = 'stub-token';
-const realFetch = globalThis.fetch;
 
 // GitHub's REST API as the scenario describes it, logged as `api <path>` beside the gh calls.
 const githubApi: typeof fetch = async (input, init) => {
@@ -137,7 +135,7 @@ before(() => {
   fs.chmodSync(path.join(tmp, 'bin/gh'), 0o755);
   fs.mkdirSync(path.join(tmp, 'vault/05 Writeups'), { recursive: true });
   fs.mkdirSync(path.join(tmp, 'vault/06 Pages'), { recursive: true });
-  const env = {
+  Object.assign(process.env, {
     GIT_CONFIG_GLOBAL: gitconfig,
     GIT_CONFIG_NOSYSTEM: '1',
     PATH: `${path.join(tmp, 'bin')}${path.delimiter}${process.env.PATH}`,
@@ -145,21 +143,8 @@ before(() => {
     GH_STUB_LOG: path.join(tmp, 'gh.log'),
     GH_STUB_SCENARIO: path.join(tmp, 'scenario.json'),
     GITHUB_TOKEN: STUB_TOKEN,
-  };
-  for (const [key, value] of Object.entries(env)) {
-    saved[key] = process.env[key];
-    process.env[key] = value;
-  }
-  globalThis.fetch = githubApi;
-});
-
-after(() => {
-  globalThis.fetch = realFetch;
-  for (const [key, value] of Object.entries(saved)) {
-    if (value === undefined) delete process.env[key];
-    else process.env[key] = value;
-  }
-  fs.rmSync(tmp, { recursive: true, force: true });
+  });
+  mock.method(globalThis, 'fetch', githubApi);
 });
 
 beforeEach(() => {

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { after, describe, test } from 'node:test';
+import { describe, test } from 'node:test';
 import { type HastNode, mdxToHast } from 'satteri';
 import sharp from 'sharp';
 
@@ -13,10 +13,7 @@ import { checkContent, committedLayout, syncContent } from '../../bin/content-sy
 import { createWriter } from '../../bin/content-sync/writer.ts';
 import { permittedContentRoot } from '../../src/lib/content-root.ts';
 import { parseFrontmatter } from '../../src/lib/frontmatter.ts';
-import { scratchDirs, write } from './helpers/fs.ts';
-
-const scratch = scratchDirs('content-sync-');
-after(scratch.cleanup);
+import { tempDir, write } from './helpers/fs.ts';
 
 describe('asset references', () => {
   const body = [
@@ -63,7 +60,7 @@ describe('asset references', () => {
   });
 
   test('reference issues: missing images, refs outside images/, wikilinks, the cover', async () => {
-    const dir = scratch.make();
+    const dir = tempDir('content-sync-');
     write(path.join(dir, 'images/here.png'), 'x');
     const issues = await referenceIssues('![ok](images/here.png)\n![gone](images/gone.png)\n[notes](./notes.md)\n![[embed.png]]\n', dir, {
       cover: './images/cover.png',
@@ -84,7 +81,7 @@ describe('asset references', () => {
 
 describe('writer and prune', () => {
   test('prune removes what the run did not write, then empty folders; the report names both', async () => {
-    const root = scratch.make();
+    const root = tempDir('content-sync-');
     write(path.join(root, 'content/writeups/old/index.md'), 'stale');
     write(path.join(root, 'content/writeups/old/images/a.png'), 'stale');
     write(path.join(root, 'content/writeups/kept/index.md'), 'old');
@@ -233,7 +230,7 @@ const liveWriteup = (body: string, extra: string[] = []): string =>
   ].join('\n');
 
 async function fixtureVault() {
-  const vault = scratch.make();
+  const vault = tempDir('content-sync-');
   const png = await sharp({ create: { width: 600, height: 300, channels: 3, background: '#123456' } })
     .png()
     .toBuffer();
@@ -271,7 +268,7 @@ const syncOptions = (vault: string, root: string) => ({
 describe('syncContent and checkContent against a temp vault', () => {
   test('writes the public snapshot, declares every file, and prunes the rest', async () => {
     const vault = await fixtureVault();
-    const root = scratch.make();
+    const root = tempDir('content-sync-');
     write(path.join(root, 'src/content/writeups/gone/index.mdx'), '---\ntitle: Gone\n---\n');
     const result = await syncContent({ ...syncOptions(vault, root), date: '2026-07-26' });
 
@@ -293,7 +290,7 @@ describe('syncContent and checkContent against a temp vault', () => {
 
   test('a drafts sync previews a draft with a missing image as a warning, not a failure', async () => {
     const vault = await fixtureVault();
-    const root = scratch.make();
+    const root = tempDir('content-sync-');
     write(
       path.join(vault, 'resume-engine/lib/grammar.ts'),
       [
@@ -314,7 +311,7 @@ describe('syncContent and checkContent against a temp vault', () => {
   test('a published relative link outside images/ stops the sync with the message validate reports', async () => {
     const vault = await fixtureVault();
     write(path.join(vault, '05 Writeups/live/index.md'), liveWriteup('\nSee [the notes](notes.md).'));
-    const root = scratch.make();
+    const root = tempDir('content-sync-');
     await assert.rejects(
       syncContent({ ...syncOptions(vault, root), date: '2026-07-26' }),
       /writeups\/live: relative reference outside images\/ will not resolve on the site: notes\.md/,
@@ -350,7 +347,7 @@ describe('syncContent and checkContent against a temp vault', () => {
 
 describe('image masters', () => {
   test('a master is at most MASTER_WIDTH wide and carries no metadata', async () => {
-    const dir = scratch.make();
+    const dir = tempDir('content-sync-');
     const source = path.join(dir, 'wide.jpg');
     write(
       source,

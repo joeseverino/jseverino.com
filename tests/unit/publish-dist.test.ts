@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { afterEach, beforeEach, describe, test } from 'node:test';
+import { beforeEach, describe, test } from 'node:test';
 import { publishDist, README } from '../../bin/lib/dist.ts';
 import { git } from '../../bin/lib/git.ts';
 import { runSync } from '../../bin/lib/run.ts';
@@ -61,8 +61,6 @@ beforeEach(() => {
   write('index.html', '<h1>home</h1>');
   write('about/index.html', '<h1>about</h1>');
 });
-
-afterEach(() => fs.rmSync(root, { recursive: true, force: true }));
 
 describe('publishDist', () => {
   test('creates the branch from the directory alone', async () => {

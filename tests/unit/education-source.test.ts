@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { after, afterEach, beforeEach, describe, test } from 'node:test';
+import { beforeEach, describe, test } from 'node:test';
 import { createEducationSource } from '../../bin/content-sync/source-adapters.ts';
-import { scratchDirs, write } from './helpers/fs.ts';
+import { tempDir, write } from './helpers/fs.ts';
 
 const exported = {
   ok: true,
@@ -27,11 +27,9 @@ const fileIn = (name: string, body: unknown): string => {
 };
 const loadFrom = (file: string) => createEducationSource({ file }).load();
 
-const scratch = scratchDirs('education-source-');
 beforeEach(() => {
-  dir = scratch.make();
+  dir = tempDir('education-source-');
 });
-after(scratch.cleanup);
 
 describe('an export file', () => {
   test('loads, with fields the site does not read left in place', async () => {
@@ -72,9 +70,6 @@ describe('the export command', () => {
   const path0 = process.env.PATH;
   beforeEach(() => {
     process.env.PATH = `${dir}${path.delimiter}${path0}`;
-  });
-  afterEach(() => {
-    process.env.PATH = path0;
   });
   const exporter = (body: string) => {
     fs.chmodSync(fileIn('severino-vault-mcp', `#!/bin/sh\n${body}\n`), 0o755);

@@ -2,18 +2,15 @@
 
 import assert from 'node:assert/strict';
 import path from 'node:path';
-import { after, test } from 'node:test';
+import { test } from 'node:test';
 import { git } from '../../bin/lib/git.ts';
 import { repoState } from '../../bin/site/git.ts';
-import { scratchDirs, write } from './helpers/fs.ts';
-
-const scratch = scratchDirs('site-git-');
-after(scratch.cleanup);
+import { tempDir, write } from './helpers/fs.ts';
 
 const IDENTITY = ['-c', 'user.name=Test', '-c', 'user.email=test@example.com', '-c', 'commit.gpgsign=false', '-c', 'core.hooksPath=/dev/null'];
 
 function checkout(): string {
-  const root = scratch.make();
+  const root = tempDir('site-git-');
   git(root, 'init', '--quiet', '--initial-branch=main');
   return root;
 }

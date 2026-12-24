@@ -45,7 +45,7 @@ test.describe('visual regression', () => {
     await page.getByRole('button', { name: 'Menu' }).click();
     const nav = page.getByRole('navigation', { name: 'Mobile' });
     await expect(nav).toBeVisible();
-    await expect.poll(() => nav.evaluate((el) => getComputedStyle(el).opacity)).toBe('1');
+    await expect(nav).toHaveCSS('opacity', '1');
     await expect(page).toHaveScreenshot('mobile-nav-open.png', SCREENSHOT_OPTIONS);
   });
 

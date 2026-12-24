@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
 import path from 'node:path';
 import { spawnResult } from '../../../bin/lib/run.ts';
 import { siteRoot } from '../../../src/lib/site-root.ts';
@@ -24,14 +23,6 @@ interface Finding {
 // tree of the Biome release that runs it. `config` adds to the scratch config.
 export function biomeFindings(plugins: string[], file: string, source: string, config: Record<string, unknown> = {}): Finding[] {
   const dir = tempDir('biome-');
-  try {
-    return lint(dir, plugins, file, source, config);
-  } finally {
-    fs.rmSync(dir, { recursive: true, force: true });
-  }
-}
-
-function lint(dir: string, plugins: string[], file: string, source: string, config: Record<string, unknown>): Finding[] {
   write(
     path.join(dir, 'biome.json'),
     JSON.stringify({

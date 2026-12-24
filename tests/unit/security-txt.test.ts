@@ -1,39 +1,26 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { after, type TestContext, test } from 'node:test';
+import { test } from 'node:test';
 import { expiryProblem, SECURITY_FILE, verifySecuritySignature } from '../../bin/lib/security-txt.ts';
-import { scratchDirs } from './helpers/fs.ts';
+import { tempDir } from './helpers/fs.ts';
 
-const scratch = scratchDirs('signature-test-');
-after(scratch.cleanup);
-
-// GNUPGHOME points at a directory that must never appear, so a verification that
+// GNUPGHOME names a directory that must never appear, so a verification that
 // reads or writes the personal keyring fails the test.
-function isolatedKeyring(t: TestContext): string {
-  const home = path.join(scratch.make(), 'personal-keyring-must-not-be-created');
-  const previous = process.env.GNUPGHOME;
-  process.env.GNUPGHOME = home;
-  t.after(() => {
-    if (previous === undefined) delete process.env.GNUPGHOME;
-    else process.env.GNUPGHOME = previous;
-  });
-  return home;
-}
+const keyring = path.join(tempDir('signature-test-'), 'personal-keyring-must-not-be-created');
+process.env.GNUPGHOME = keyring;
 
-test('a modified file fails verification against the committed key, without touching the personal keyring', (t) => {
-  const home = isolatedKeyring(t);
-  const tampered = path.join(scratch.make(), 'tampered.txt');
+test('a modified file fails verification against the committed key, without touching the personal keyring', () => {
+  const tampered = path.join(tempDir('signature-test-'), 'tampered.txt');
   fs.writeFileSync(tampered, fs.readFileSync(SECURITY_FILE, 'utf8').replace('Contact:', 'Changed:'));
   const invalid = verifySecuritySignature(tampered);
   assert.notEqual(invalid.code, 0);
   assert.match(invalid.stdout, /\[GNUPG:\] BADSIG /);
-  assert.equal(fs.existsSync(home), false);
+  assert.equal(fs.existsSync(keyring), false);
 });
 
-test('verification refuses to run without a committed WKD key', (t) => {
-  isolatedKeyring(t);
-  assert.throws(() => verifySecuritySignature(SECURITY_FILE, scratch.make()), /No committed WKD public keys/);
+test('verification refuses to run without a committed WKD key', () => {
+  assert.throws(() => verifySecuritySignature(SECURITY_FILE, tempDir('signature-test-')), /No committed WKD public keys/);
 });
 
 test('the gate fails from 60 days before Expires, so the scheduled run fails before the file lapses', () => {

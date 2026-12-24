@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { after, beforeEach, describe, test } from 'node:test';
+import { beforeEach, describe, test } from 'node:test';
 import { updateLink } from '../../bin/site/writeup-store/link.ts';
 import { applyPlan, reorderFeatured, updateFrontmatter } from '../../bin/site/writeup-store/plan.ts';
 import { renderScalar, replaceScalar, yamlEscape } from '../../bin/site/writeup-store/scalar.ts';
@@ -18,7 +18,7 @@ import {
 } from '../../bin/site/writeup-store/store.ts';
 import { transactionalReplace } from '../../bin/site/writeup-store/transaction.ts';
 import { parseFrontmatter } from '../../src/lib/frontmatter.ts';
-import { scratchDirs, write } from './helpers/fs.ts';
+import { tempDir, write } from './helpers/fs.ts';
 
 const READY = `---
 title: Ready Piece
@@ -86,13 +86,12 @@ const CATALOG = `# Technology Groups
 | yaml | YAML |  |
 `;
 
-const scratch = scratchDirs('writeup-store-');
 let store: WriteupStore;
 const file = (slug: string): string => path.join(store.writeupsDir, slug, 'index.md');
 const read = (slug: string): string => fs.readFileSync(file(slug), 'utf8');
 
 beforeEach(() => {
-  const root = scratch.make();
+  const root = tempDir('writeup-store-');
   store = { vaultRoot: root, writeupsDir: path.join(root, '05 Writeups'), catalogPath: path.join(root, '06 Pages', '_technology-groups.md') };
   write(file('ready-piece'), READY);
   write(path.join(store.writeupsDir, 'ready-piece', 'images', 'cover.png'), 'png');
@@ -101,8 +100,6 @@ beforeEach(() => {
   write(path.join(store.writeupsDir, 'bare-folder', 'index.md'), '# Just a title\n\nNo frontmatter.\n');
   write(store.catalogPath, CATALOG);
 });
-
-after(scratch.cleanup);
 
 describe('scalar writes', () => {
   test('quote only what the vault YAML subset needs', () => {
@@ -208,10 +205,7 @@ describe('reads', () => {
       listWriteups(store, 'featured').order.map((e) => e.slug),
       ['lead-piece', 'ready-piece'],
     );
-    assert.throws(
-      () => listWriteups(store, 'bogus' as never),
-      (error) => error instanceof WriteupError && error.code === 'invalid',
-    );
+    assert.throws(() => listWriteups(store, 'bogus' as never), { code: 'invalid' });
   });
 
   test('catalog and tag usage', () => {
@@ -231,7 +225,7 @@ describe('reads', () => {
     const draft = await prepare(store, 'draft-piece');
     assert.equal(draft.ok, false);
     assert.ok(draft.validation.issues.length > 0);
-    await assert.rejects(prepare(store, 'nope'), (error) => error instanceof WriteupError && error.code === 'not_found');
+    await assert.rejects(prepare(store, 'nope'), { code: 'not_found' });
   });
 });
 
@@ -275,10 +269,7 @@ describe('frontmatter writes', () => {
   });
 
   test("fields outside the contract's editable set are refused", () => {
-    assert.throws(
-      () => updateFrontmatter(store, 'draft-piece', { featured_order: 4 }),
-      (error) => error instanceof WriteupError && error.code === 'invalid',
-    );
+    assert.throws(() => updateFrontmatter(store, 'draft-piece', { featured_order: 4 }), { code: 'invalid' });
   });
 });
 
@@ -311,10 +302,7 @@ describe('featured order and plans', () => {
   });
 
   test('out-of-range positions are refused', () => {
-    assert.throws(
-      () => reorderFeatured(store, 'draft-piece', 9),
-      (error) => error instanceof WriteupError && error.code === 'invalid',
-    );
+    assert.throws(() => reorderFeatured(store, 'draft-piece', 9), { code: 'invalid' });
   });
 
   test('a plan sets fields and the complete order together', () => {
@@ -331,10 +319,7 @@ describe('featured order and plans', () => {
   test('a plan built on a stale snapshot is refused', () => {
     const { sourceFingerprint } = snapshot(store);
     updateFrontmatter(store, 'lead-piece', { title: 'Changed underneath' });
-    assert.throws(
-      () => applyPlan(store, { updates: [{ slug: 'ready-piece', title: 'X' }], source_fingerprint: sourceFingerprint }),
-      (error) => error instanceof WriteupError && error.code === 'stale_plan',
-    );
+    assert.throws(() => applyPlan(store, { updates: [{ slug: 'ready-piece', title: 'X' }], source_fingerprint: sourceFingerprint }), { code: 'stale_plan' });
   });
 
   test('duplicate and unknown slugs are refused', () => {

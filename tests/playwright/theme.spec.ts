@@ -93,7 +93,7 @@ test.describe('explicit override', () => {
     await themeChoice(page, 'auto').click();
 
     await expectPageBg(page, DARK_BG);
-    expect(await page.evaluate(() => localStorage.getItem('theme'))).toBeNull();
+    expect(await page.localStorage.getItem('theme')).toBeNull();
   });
 
   test('repaints the mobile browser chrome', async ({ page }) => {

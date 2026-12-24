@@ -2,9 +2,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { buildOutDir } from '../../src/lib/build-output.ts';
 import { cacheRuleFindings, contactRefusalFindings, cspFindings, inlineHashFindings, staticHeaderFindings } from '../../src/lib/edge-expectations.ts';
-import { SITE_ORIGIN, writeupPath } from '../../src/lib/site-config.ts';
+import { SITE_ORIGIN } from '../../src/lib/site-config.ts';
 import { siteRoot } from '../../src/lib/site-root.ts';
 import { expect, test } from '../playwright/helpers/test.ts';
+import { anyWriteup } from '../playwright/helpers/writeups.ts';
 
 // Every assertion here is against the Cloudflare runtime serving the built
 // output (see tests/playwright.edge.config.ts). The expectations are the functions
@@ -19,15 +20,7 @@ function firstFile(dir: string, matches: (name: string) => boolean): string {
   return `/${dir}/${hit}`;
 }
 
-function firstWriteup(): string {
-  const slug = fs
-    .readdirSync(path.join(dist, 'portfolio'), { withFileTypes: true })
-    .find((entry) => entry.isDirectory() && fs.existsSync(path.join(dist, 'portfolio', entry.name, 'index.html')));
-  if (!slug) throw new Error('the build has no /portfolio/<slug>/ page');
-  return writeupPath(slug.name);
-}
-
-const htmlPaths = ['/', '/contact/', firstWriteup()];
+const htmlPaths = ['/', '/contact/', anyWriteup()];
 
 for (const pathname of htmlPaths) {
   test(`${pathname} carries the CSP and the static security headers`, async ({ request }) => {

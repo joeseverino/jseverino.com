@@ -2,20 +2,17 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
-import { after, describe, test } from 'node:test';
+import { describe, test } from 'node:test';
 import { getWorkerConfigPath, writeContainerConfig, writeRootConfig, writeWorkerConfig } from '@cloudflare/build-output-utils';
 import { buildOutputProblems, wrapPreview } from '../../bin/wrap-preview.ts';
 import { buildOutDir } from '../../src/lib/build-output.ts';
 import { CSP_INLINE_MARKER } from '../../src/lib/csp.ts';
 import { SITE } from '../../src/lib/site-config.ts';
-import { scratchDirs, write } from './helpers/fs.ts';
-
-const scratch = scratchDirs('wrap-preview-');
-after(scratch.cleanup);
+import { tempDir, write } from './helpers/fs.ts';
 
 // A Build Output tree as the adapter's Vite plugin writes it, through Cloudflare's own writers.
 async function buildOutput({ name = SITE.worker, directoryName = 'default' } = {}): Promise<string> {
-  const root = scratch.make();
+  const root = tempDir('wrap-preview-');
   await writeRootConfig({ root, buildContext: { isPreview: false, mode: 'production' } });
   for (const directory of new Set(['default', directoryName])) {
     write(path.join(path.dirname(getWorkerConfigPath(root, directory)), 'bundle', 'entry.mjs'), 'export default {};');

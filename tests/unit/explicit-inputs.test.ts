@@ -2,20 +2,18 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
-import { after, beforeEach, describe, test } from 'node:test';
+import { beforeEach, describe, test } from 'node:test';
 import { trackedFiles } from '../../bin/lib/git.ts';
 import { fromRoot } from '../../src/lib/site-root.ts';
-import { scratchDirs } from './helpers/fs.ts';
+import { tempDir } from './helpers/fs.ts';
 
-const scratch = scratchDirs('explicit-inputs-');
 let root: string;
 let home: string;
 beforeEach(() => {
-  root = scratch.make();
+  root = tempDir('explicit-inputs-');
   home = path.join(root, 'home');
   fs.mkdirSync(home);
 });
-after(scratch.cleanup);
 
 // The sync CLI with only the environment given: no PATH tools, no shell profile, an empty home.
 const sync = (env: Record<string, string>) =>

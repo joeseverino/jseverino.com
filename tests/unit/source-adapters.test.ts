@@ -1,13 +1,10 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { after, test } from 'node:test';
+import { test } from 'node:test';
 
 import { createVaultSource, isConflictCopy } from '../../bin/content-sync/source-adapters.ts';
-import { scratchDirs } from './helpers/fs.ts';
-
-const scratch = scratchDirs('vault-source-');
-after(scratch.cleanup);
+import { tempDir } from './helpers/fs.ts';
 
 test('conflict copies: a numbered suffix before the extension or at the end of a name', () => {
   for (const name of ['home 2.md', 'some-writeup 2', 'index 13.md']) assert.equal(isConflictCopy(name), true, name);
@@ -15,7 +12,7 @@ test('conflict copies: a numbered suffix before the extension or at the end of a
 });
 
 test('vault source: iCloud conflict copies never become slugs', async () => {
-  const vaultRoot = scratch.make();
+  const vaultRoot = tempDir('vault-source-');
   for (const dir of ['05 Writeups/foo', '05 Writeups/foo 2', '06 Pages/home', '06 Pages/home 2']) {
     fs.mkdirSync(path.join(vaultRoot, dir), { recursive: true });
     fs.writeFileSync(path.join(vaultRoot, dir, 'index.md'), '---\npublished: true\n---\nBody\n');
