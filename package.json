@@ -28,7 +28,7 @@
     "branding-engine": "0.9.3",
     "cf": "1.1.0",
     "esbuild": "0.28.2",
-    "fast-check": "4.11.0",
+    "fast-check": "5.0.1",
     "html-validate": "11.28.0",
     "jscpd": "5.4.3",
     "knip": "6.55.0",
