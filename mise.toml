@@ -102,7 +102,7 @@ npm = "12.2.3"
 lychee = "0.24.2"
 biome = "2.6.7"
 zizmor = { version = "1.33.1", lazy = true }
-jactionlint = { version = "2.7.1", workflow = "release.yaml", lazy = true }
+arbitre = { version = "3.0.0", workflow = "release.yaml", lazy = true }
 # checks:shellcheck, and jactionlint on every workflow `run:` script.
 shellcheck = { version = "0.12.0", lazy = true }
 # make:font's uvx.
