@@ -3,7 +3,6 @@ import { getCollection } from 'astro:content';
 import fs from 'node:fs';
 import path from 'node:path';
 import type { ImageMetadata } from 'astro';
-import { asyncCache } from './async-cache.ts';
 import { contentRoot } from './content-root.ts';
 import { isoDate } from './dates.ts';
 import { site } from './site.ts';
@@ -33,24 +32,12 @@ export type PageContent = {
   entry: CollectionEntry<'pages'>;
 };
 
-function normalizeDate(value: unknown): string {
-  if (value instanceof Date) return isoDate(value);
-  if (typeof value === 'string') return value.slice(0, 10);
-  return '';
-}
-
-function collectionSlug(id: string): string {
-  return id.replace(/\/index(?:\.mdx)?$/, '').replace(/\.mdx$/, '');
-}
-
 // The fields a page and a writeup both carry, read the same way.
 function entryHeading(entry: CollectionEntry<'pages' | 'writeups'>): { slug: string; title: string; description: string } {
-  return { slug: collectionSlug(entry.id), title: entry.data.title, description: entry.data.description ?? '' };
+  return { slug: entry.id, title: entry.data.title, description: entry.data.description ?? '' };
 }
 
-const loadPages = asyncCache(() => {
-  return getCollection('pages', (page) => import.meta.env.DEV || page.data.published);
-});
+const loadPages = () => getCollection('pages', (page) => import.meta.env.DEV || page.data.published);
 
 function toPageContent(entry: CollectionEntry<'pages'>): PageContent {
   const heading = entryHeading(entry);
@@ -63,7 +50,7 @@ function toPageContent(entry: CollectionEntry<'pages'>): PageContent {
 }
 
 export async function getPage(slug: string): Promise<PageContent> {
-  const page = (await loadPages()).find((entry) => collectionSlug(entry.id) === slug);
+  const page = (await loadPages()).find((entry) => entry.id === slug);
   if (!page) throw new Error(`Missing page content: ${slug}`);
   return toPageContent(page);
 }
@@ -71,7 +58,7 @@ export async function getPage(slug: string): Promise<PageContent> {
 // Institution pages generated under `education/` by sync-content.
 export async function getEducationInstitutions(): Promise<PageContent[]> {
   const pages = await loadPages();
-  return pages.filter((entry) => collectionSlug(entry.id).startsWith('education/')).map(toPageContent);
+  return pages.filter((entry) => entry.id.startsWith('education/')).map(toPageContent);
 }
 
 // Cached per file mtime: a build reads the catalog hundreds of times, and a dev edit still shows up.
@@ -93,27 +80,22 @@ export function getTechnologyGroups(): TechnologyGroup[] {
 
 function warnOnUnknownTechnologies(writeups: Writeup[]): void {
   const { labels } = technologyCatalog();
-  const unknown = new Set<string>();
-  for (const writeup of writeups) {
-    for (const tag of writeup.technologies) {
-      if (!labels.has(tag)) unknown.add(tag);
-    }
-  }
+  const unknown = new Set(writeups.flatMap((writeup) => writeup.technologies)).difference(labels);
   if (unknown.size > 0) {
     const list = [...unknown].sort().join(', ');
     console.warn(`[technology-groups] Writeup frontmatter references tag slugs missing from ${contentRoot}/technology-groups.md: ${list}`);
   }
 }
 
-export const getWriteups = asyncCache<Writeup[]>(async () => {
+async function loadWriteups(): Promise<Writeup[]> {
   // Drafts render in `site dev --drafts` (a gitignored overlay) but never in a build.
   const entries = await getCollection('writeups', (entry) => import.meta.env.DEV || entry.data.published === true);
 
   const writeups = entries.map((entry) => {
     return {
       ...entryHeading(entry),
-      date: normalizeDate(entry.data.published_at),
-      lastReviewed: normalizeDate(entry.data.last_reviewed) || undefined,
+      date: entry.data.published_at ? isoDate(entry.data.published_at) : '',
+      lastReviewed: entry.data.last_reviewed && isoDate(entry.data.last_reviewed),
       technologies: entry.data.technologies,
       heroImage: entry.data.cover_image ?? site.defaultOgImage,
       heroAlt: entry.data.cover_alt?.trim() || entry.data.title,
@@ -126,29 +108,25 @@ export const getWriteups = asyncCache<Writeup[]>(async () => {
 
   warnOnUnknownTechnologies(writeups);
   return writeups.sort((a, b) => b.date.localeCompare(a.date));
-});
+}
 
+// One load for the build, so the unknown-tag warning prints once.
+let loaded: Promise<Writeup[]> | undefined;
+export const getWriteups = (): Promise<Writeup[]> => (loaded ??= loadWriteups());
+
+// By featured order, then newest first as getWriteups returns them.
 export async function getFeaturedWriteups(): Promise<Writeup[]> {
-  const all = await getWriteups();
-  return all
+  return (await getWriteups())
     .filter((writeup) => writeup.featured)
-    .sort((a, b) => {
-      const orderA = a.featuredOrder ?? Number.POSITIVE_INFINITY;
-      const orderB = b.featuredOrder ?? Number.POSITIVE_INFINITY;
-      if (orderA !== orderB) return orderA - orderB;
-      return b.date.localeCompare(a.date);
-    });
+    .sort((a, b) => (a.featuredOrder ?? Number.MAX_VALUE) - (b.featuredOrder ?? Number.MAX_VALUE));
 }
 
 export async function getAllTags(): Promise<{ slug: string; label: string; count: number }[]> {
-  const counts = new Map<string, number>();
-  for (const writeup of await getWriteups()) {
-    for (const tag of writeup.technologies) {
-      counts.set(tag, (counts.get(tag) ?? 0) + 1);
-    }
-  }
-
-  return [...counts.entries()].map(([slug, count]) => ({ slug, label: titleCase(slug), count })).sort((a, b) => a.label.localeCompare(b.label));
+  const uses = Map.groupBy(
+    (await getWriteups()).flatMap((writeup) => writeup.technologies),
+    (tag) => tag,
+  );
+  return Array.from(uses, ([slug, { length: count }]) => ({ slug, label: titleCase(slug), count })).sort((a, b) => a.label.localeCompare(b.label));
 }
 
 export function titleCase(value: string): string {

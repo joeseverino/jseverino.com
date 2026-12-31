@@ -54,7 +54,7 @@ The Software tab of `/portfolio` is not vault-synced. Its repository facts (whic
 - [`src/data/package-registry.json`](../src/data/package-registry.json) is the matching snapshot of PyPI and npm versions and monthly downloads. `mise run snapshot:software` refreshes it after a package publishes, and writes nothing if any lookup fails.
 - [`src/lib/software.config.ts`](../src/lib/software.config.ts) is the one hand-kept input: the skip list, featured set, order, writeup cross-links, and the package mappings GitHub cannot know. [`src/lib/software.ts`](../src/lib/software.ts) composes it with the snapshots.
 
-Registry requests time out after five seconds, response bodies included. Content, GitHub, and software loaders share pending work through [`async-cache.ts`](../src/lib/async-cache.ts), and a failed load can be retried.
+Registry requests time out after five seconds, response bodies included.
 
 ## 3. Sync pipeline
 
