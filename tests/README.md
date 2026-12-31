@@ -7,8 +7,8 @@ post-deploy probes against each deployment. This directory holds the first
 four; the task files under [`mise-tasks/`](../mise-tasks/) name each one a
 gate, and the aggregates in [`mise.toml`](../mise.toml) sequence them.
 
-> This file is the tour. The map of every spec and audit, with the gate that
-> runs it and the rules they share, is **[ARCHITECTURE.md](./ARCHITECTURE.md)**.
+> This file is the tour. The layers and the rules the specs share are in
+> **[ARCHITECTURE.md](./ARCHITECTURE.md)**.
 
 ```
 tests/
@@ -43,33 +43,12 @@ failing gate prints its own fix.
 ## The layers
 
 [The layer map](./ARCHITECTURE.md#the-layers) says what each directory runs
-against, and [its table](./ARCHITECTURE.md#every-spec-and-audit) what each spec
-and audit proves. The [routes suite](./playwright/routes.single.spec.ts) and the
+against, and each spec's file name and test titles what it proves. The
+[routes suite](./playwright/routes.single.spec.ts) and the
 [responsive layout suite](./playwright/responsive-layout.single.spec.ts) read
 every page from the sitemap, so a new writeup is covered with no test to add.
 The visual suite renders the fixture content only, so a publish never moves a
 baseline.
-
-## What it catches
-
-A full Playwright run, reported:
-
-<img src="./playwright/examples/playwright-html-report.png" alt="Playwright HTML test report" width="600">
-
-Visual regression pins page and component screenshots to macOS Chromium baselines.
-A stray header-height change, for example, is caught as a pixel diff before it can
-merge:
-
-| Expected | Actual | Diff |
-| :---: | :---: | :---: |
-| <img src="./playwright/examples/visual-diff/header-shift/expected.png" alt="Expected baseline" width="220"> | <img src="./playwright/examples/visual-diff/header-shift/actual.png" alt="Actual run" width="220"> | <img src="./playwright/examples/visual-diff/header-shift/diff.png" alt="Diff" width="220"> |
-
-Functional failures screenshot the page at the moment of the failed assertion,
-here the contact form submitted without solving Turnstile:
-
-<img src="./playwright/examples/functional-failures/contact-form-failure.png" alt="Contact form Turnstile validation failure" width="500">
-
-Every baseline is under [`visual.spec.ts-snapshots/`](./playwright/visual.spec.ts-snapshots/).
 
 ## Writing a test
 
