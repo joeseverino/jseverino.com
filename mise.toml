@@ -302,7 +302,7 @@ description = "Refresh the committed GitHub repo snapshot, the only source the p
 run = "node bin/snapshot-github.ts"
 
 [tasks."snapshot:software"]
-description = "Refresh the committed PyPI/npm snapshot (versions, monthly downloads); fails without writing if any lookup fails"
+description = "Refresh the committed npm snapshot (versions, monthly downloads); fails without writing if any lookup fails"
 run = "node bin/snapshot-software.ts"
 
 [tasks."sign:security"]

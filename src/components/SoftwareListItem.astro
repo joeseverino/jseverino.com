@@ -6,17 +6,12 @@ type Props = { entry: SoftwareEntry };
 const { entry } = Astro.props;
 
 const meta = metaLine(entry);
-const titleHref = entry.repoUrl ?? entry.package?.url;
 ---
 
 <li class="sli">
   <div class="sli-body">
     <h3 class="sli-title">
-      {titleHref ? (
-        <a href={titleHref} target="_blank" rel="noopener">{entry.title}</a>
-      ) : (
-        entry.title
-      )}
+      <a href={entry.repoUrl} target="_blank" rel="noopener">{entry.title}</a>
       {entry.selfHosted && <span class="pill pill--meta pill--self-hosted">Self-hosted</span>}
     </h3>
     <p class="sli-desc">{entry.description}</p>
@@ -25,9 +20,7 @@ const titleHref = entry.repoUrl ?? entry.package?.url;
   <div class="sli-aside">
     {meta && <p class="sli-meta">{meta}</p>}
     <div class="sli-links">
-      {entry.repoUrl && (
-        <a href={entry.repoUrl} target="_blank" rel="noopener">GitHub <span aria-hidden="true">↗</span></a>
-      )}
+      <a href={entry.repoUrl} target="_blank" rel="noopener">GitHub <span aria-hidden="true">↗</span></a>
       {entry.writeupSlug && (
         <a class="sli-writeup" href={writeupPath(entry.writeupSlug)}>Writeup <span aria-hidden="true">→</span></a>
       )}

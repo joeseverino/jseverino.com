@@ -7,14 +7,14 @@ import SoftwareListItem from '#components/SoftwareListItem.astro';
 import TagIndex from '#components/TagIndex.astro';
 import { groupedTags } from '#components/tag-groups.ts';
 import { getPage, getWriteups } from '#lib/content.ts';
-import { getFeaturedSoftware, getMoreSoftware, getSoftware } from '#lib/software.ts';
+import { getSoftware } from '#lib/software.ts';
 import '#styles/software.css';
 
 const page = await getPage('portfolio');
 const writeups = await getWriteups();
 const software = getSoftware();
-const featuredSoftware = getFeaturedSoftware(software);
-const moreSoftware = getMoreSoftware(software);
+const featuredSoftware = software.filter((entry) => entry.featured);
+const moreSoftware = software.filter((entry) => !entry.featured);
 const tagGroups = await groupedTags();
 const tagCount = tagGroups.reduce((total, group) => total + group.tags.length, 0);
 ---

@@ -250,7 +250,7 @@ Refresh the committed GitHub repo snapshot, the only source the portfolio Softwa
 
 - **Usage:** `snapshot:software`
 
-Refresh the committed PyPI/npm snapshot (versions, monthly downloads); fails without writing if any lookup fails
+Refresh the committed npm snapshot (versions, monthly downloads); fails without writing if any lookup fails
 
 ## `sync:contact-openapi`
 

@@ -67,12 +67,6 @@
     color: var(--color-error);
   }
 
-  .pill--pypi {
-    border-color: color-mix(in oklch, var(--color-primary) 28%, transparent);
-    background: var(--color-table-head);
-    color: var(--color-primary-deep);
-  }
-
   .pill--self-hosted {
     border-style: dashed;
     border-color: var(--color-field-border);

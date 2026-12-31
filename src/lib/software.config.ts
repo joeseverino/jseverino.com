@@ -22,28 +22,8 @@ export const WRITEUPS: Record<string, string> = {
   'math-quiz-game': 'math-quiz-game',
 };
 
-export type PackageConfig = {
-  registry: 'pypi' | 'npm';
-  name: string;
-  install: string;
-  url: string;
-};
-
-// repo -> published package (GitHub doesn't know about PyPI/npm).
-export const PACKAGES: Record<string, PackageConfig> = {
-  'branding-engine': {
-    registry: 'npm',
-    name: 'branding-engine',
-    install: 'npm i branding-engine',
-    url: 'https://www.npmjs.com/package/branding-engine',
-  },
-  sitedrift: {
-    registry: 'npm',
-    name: 'sitedrift',
-    install: 'npm i sitedrift',
-    url: 'https://www.npmjs.com/package/sitedrift',
-  },
-};
+// Repos published to npm, each under its repo's name.
+export const PACKAGES = new Set<string>(['branding-engine', 'sitedrift']);
 
 // Repos whose deployed instance is private/self-hosted (repo is still public).
 export const SELF_HOSTED = new Set<string>(['severino-hq']);
