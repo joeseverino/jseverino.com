@@ -62,7 +62,7 @@ mise run deploy:verify
 ```
 
 It waits for the required checks and the `deploy` check on that commit, then
-verifies the live site ([post-deploy verification](../tests/ARCHITECTURE.md#post-deploy-verification)).
+verifies the live site ([post-deploy verification](../tests/README.md#post-deploy-verification)).
 
 The scheduled checks report on their own runs: `link check` to the job
 summary, `lighthouse` as the `lighthouse-reports` artifact, and `scorecard` to
@@ -99,7 +99,7 @@ gh attestation verify jseverino.com-v<version>.tar.gz -R joeseverino/jseverino.c
 ## 5. Cloudflare deploy verification
 
 `mise run deploy:verify` asserts the live headers with the same predicates as
-the [edge suite](../tests/ARCHITECTURE.md#the-edge-runtime-suite-testsedge).
+the [edge suite](../tests/README.md#the-edge-suite).
 What it cannot see is a real browser session: after the `deploy` workflow ships
 `main`, open the site in a clean browser profile or with extensions disabled and
 confirm that Cloudflare Web Analytics and the Turnstile challenge create no

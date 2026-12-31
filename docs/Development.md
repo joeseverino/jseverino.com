@@ -1,8 +1,8 @@
 # Development
 
 How the repository is built, checked, and shipped. Every script is in
-[Commands](./Commands.md); the test suites are toured in
-[`tests/README.md`](../tests/README.md).
+[Commands](./Commands.md); the test layers
+and their rules are in [`tests/README.md`](../tests/README.md).
 
 ## Setup
 
@@ -136,19 +136,9 @@ flowchart TB
 ## Test policy
 
 New functionality ships with automated coverage in the same change, and a fix
-for a reproducible defect ships with a regression test, at the layer that
-matches what changed:
-
-| Change | Layer |
-| :--- | :--- |
-| Pure library logic | [`tests/unit/`](../tests/unit/) |
-| An invariant about the source tree | [`tests/audits/`](../tests/audits/) |
-| Rendered or interactive behavior | [`tests/playwright/`](../tests/playwright/) |
-| Headers, CSP, or the API routes as the Workers runtime serves them | [`tests/edge/`](../tests/edge/) |
-
-A new audit is a hidden task in its job's file under `mise-tasks/`;
-[`tests/ARCHITECTURE.md`](../tests/ARCHITECTURE.md#adding-a-new-audit) has the
-steps.
+for a reproducible defect ships with a regression test, at
+[the layer](../tests/README.md#the-layers) that matches what changed. A rule
+over every file or over the build is [an audit](../tests/README.md#adding-an-audit).
 
 ## Continuous integration
 
