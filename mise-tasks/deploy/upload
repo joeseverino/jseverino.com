@@ -10,6 +10,13 @@ set -eu
 alias=$(printf '%s' "${usage_branch-}" | tr '[:upper:]' '[:lower:]' | tr -cs 'a-z0-9' '-' | cut -c 1-40 | sed 's/^-*//; s/-*$//')
 tag=$(printf '%s' "${usage_commit:?}" | cut -c 1-12)
 
-# cf writes the version-upload record (its ID and preview URLs) to WRANGLER_OUTPUT_FILE_PATH.
-exec cf workers versions create --prebuilt --tag "$tag" --message "$usage_commit" \
+# cf writes the version's ID and preview URLs to the file Wrangler's variable names. A workflow
+# reads them as the step's outputs, and an upload that recorded none of them fails here.
+record=$(mktemp)
+trap 'rm -f "$record"' EXIT
+WRANGLER_OUTPUT_FILE_PATH=$record cf workers versions create --prebuilt --tag "$tag" --message "$usage_commit" \
   ${alias:+--preview-alias "$alias"} ${usage_dry_run:+--dry-run}
+if [ -n "${GITHUB_OUTPUT-}" ] && [ -z "${usage_dry_run-}" ]; then
+  jq -er 'select(.type == "version-upload") | "version=\(.version_id)", "url=\(.preview_url // error("no preview URL; are preview URLs on?"))", "alias=\(.preview_alias_url // "")"' \
+    "$record" >>"$GITHUB_OUTPUT"
+fi

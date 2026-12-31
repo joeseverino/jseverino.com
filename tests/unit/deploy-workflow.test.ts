@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { test } from 'node:test';
@@ -19,6 +19,7 @@ import { buildOutDir, buildOutputDir, headersTemplate } from '../../src/lib/buil
 import { DEPLOY_CHECK } from '../../src/lib/site-config.ts';
 import { fromRoot } from '../../src/lib/site-root.ts';
 import { readYaml } from '../yaml.ts';
+import { tempDir, write } from './helpers/fs.ts';
 
 interface Step {
   id?: string;
@@ -58,6 +59,46 @@ test("the PR comment runs from the default branch's checkout", () => {
   assert.ok(checkout, 'the report job checks out');
   assert.equal(checkout.with?.ref, undefined);
   assert.ok(steps.some((step) => step.run?.includes('bin/pr-comment.ts')));
+});
+
+// The deploy:upload task as a workflow step runs it, with cf replaced by one that writes this
+// version-upload record. The record's fields are the ones cf's own upload writes.
+function upload(record: Record<string, unknown>, env: NodeJS.ProcessEnv = {}): { status: number | null; outputs: string[] } {
+  const dir = tempDir('deploy-upload-');
+  const output = path.join(dir, 'output');
+  write(path.join(dir, 'record'), `${JSON.stringify({ type: 'wrangler-session', version: 1 })}\n${JSON.stringify(record)}\n`);
+  write(path.join(dir, 'cf'), `#!/bin/sh\ncat '${dir}/record' >>"$WRANGLER_OUTPUT_FILE_PATH"\n`);
+  fs.chmodSync(path.join(dir, 'cf'), 0o755);
+  write(output, '');
+  const { status } = spawnSync(fromRoot('mise-tasks/deploy/upload'), {
+    env: { ...process.env, PATH: `${dir}${path.delimiter}${process.env.PATH}`, usage_commit: 'a'.repeat(40), GITHUB_OUTPUT: output, ...env },
+  });
+  return { status, outputs: fs.readFileSync(output, 'utf8').split('\n').filter(Boolean) };
+}
+
+const uploaded = {
+  type: 'version-upload',
+  version: 1,
+  version_id: '00000000-0000-4000-8000-000000000000',
+  preview_url: 'https://v.example.com',
+  preview_alias_url: 'https://b.example.com',
+};
+
+test('deploy:upload writes every output the workflows read from the upload step', () => {
+  const { status, outputs } = upload(uploaded);
+  assert.equal(status, 0);
+  assert.deepEqual(outputs, [`version=${uploaded.version_id}`, 'url=https://v.example.com', 'alias=https://b.example.com']);
+  const written = new Set(outputs.map((line) => line.split('=')[0]));
+  const read = workflows.flatMap(({ workflow }) => [...JSON.stringify(workflow).matchAll(/steps\.upload\.outputs\.(\w+)/g)].map(([, name]) => name));
+  assert.ok(read.length > 0);
+  for (const name of read) assert.ok(written.has(name ?? ''), name);
+});
+
+// An empty url would send the verifier to production in place of the version.
+test('deploy:upload fails when cf records no version or no preview URL, and a dry run records none', () => {
+  assert.notEqual(upload({ ...uploaded, preview_url: undefined }).status, 0);
+  assert.notEqual(upload({ type: 'version-deploy' }).status, 0);
+  assert.deepEqual(upload({ type: 'version-deploy' }, { usage_dry_run: 'true' }), { status: 0, outputs: [] });
 });
 
 // A workflow_run job's own check-run lands on the default branch's commit, which is often the
