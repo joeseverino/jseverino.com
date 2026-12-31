@@ -57,10 +57,8 @@ export const reportingEndpoints = (reportUri: string): string => `csp-endpoint="
 
 export async function hashSource(text: string): Promise<string> {
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
-  return `sha256-${toBase64(new Uint8Array(digest))}`;
+  return `sha256-${new Uint8Array(digest).toBase64()}`;
 }
-
-const toBase64 = (bytes: Uint8Array): string => btoa(String.fromCharCode(...bytes));
 
 export interface InlineScan {
   scriptHashes: string[];
@@ -107,7 +105,7 @@ export async function scanInline(html: string): Promise<InlineScan> {
     const [block, tag = '', attributes = '', body = ''] = match;
     const name = tag.toLowerCase();
     const marked = attributes.includes(`nonce="${CSP_INLINE_MARKER}"`);
-    const inHead = headEnd !== -1 && (match.index ?? 0) < headEnd;
+    const inHead = headEnd !== -1 && match.index < headEnd;
     const excerpt = block.slice(0, 100);
 
     if (name === 'script') {
@@ -137,7 +135,7 @@ export async function inlineHashes(html: string): Promise<{ scriptHashes: string
   return { scriptHashes: [...scriptHashes], styleHashes: [...styleHashes] };
 }
 
-export const randomNonce = (): string => toBase64(crypto.getRandomValues(new Uint8Array(16)));
+export const randomNonce = (): string => crypto.getRandomValues(new Uint8Array(16)).toBase64();
 
 // The preview proxy's HTML response with its own policy: `nonce` covers the injected bridge
 // script, hashes cover the page's inline tags. Non-HTML passes through.

@@ -65,7 +65,7 @@ function recordWriteup(writeups: Map<string, WriteupChange>, file: string, statu
   }
   const writeupFile = WRITEUP_FILE.exec(file)?.[1];
   if (!writeupFile) return false;
-  if (!writeups.has(writeupFile)) writeups.set(writeupFile, 'edited');
+  writeups.getOrInsert(writeupFile, 'edited');
   return true;
 }
 

@@ -73,8 +73,8 @@ try {
   buildStatic(worktree);
   const baseline = collect(path.join(worktree, buildOutDir));
 
-  const onlyBaseline = [...baseline.keys()].filter((f) => !current.has(f)).sort();
-  const onlyCurrent = [...current.keys()].filter((f) => !baseline.has(f)).sort();
+  const onlyBaseline = [...new Set(baseline.keys()).difference(current)].sort();
+  const onlyCurrent = [...new Set(current.keys()).difference(baseline)].sort();
   const changed = [...current.keys()].filter((f) => baseline.has(f) && baseline.get(f) !== current.get(f)).sort();
 
   console.log(`\n=== build diff: ${baselineRef} -> working tree ===`);
