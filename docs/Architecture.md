@@ -91,7 +91,7 @@ Documents are MDX, rendered by Astro 7's default Markdown processor, [Sätteri](
 
 ## 6. Site chrome and taxonomy
 
-Site chrome is repository configuration; the vault holds none of it. [`src/lib/site.ts`](../src/lib/site.ts) is a typed object (name, job title, summary, skills, social links, navigation, URLs) derived from the instance primitives in [`src/lib/site-config.ts`](../src/lib/site-config.ts), which is dependency-free so `bin/` scripts and `astro.config.ts` import the same values ([Blueprint Setup](./Blueprint-Setup.md)). The header, footer, and `SeoHead` import it directly, and `astro check` validates its shape.
+Site chrome is repository configuration; the vault holds none of it. [`src/lib/site.ts`](../src/lib/site.ts) is a typed object (name, job title, summary, skills, social links, navigation, URLs) derived from the instance primitives in [`src/lib/site-config.ts`](../src/lib/site-config.ts), which is dependency-free so `bin/` scripts and `astro.config.ts` import the same values. The header, footer, and `SeoHead` import it directly, and `astro check` validates its shape.
 
 Technology labels and groupings come from [`src/content/technology-groups.md`](../src/content/technology-groups.md). Writeups store technology slugs, and the renderer resolves them to labels and groups at build time.
 

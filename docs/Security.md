@@ -147,16 +147,26 @@ Preview URLs carry `X-Robots-Tag: noindex` ([Preview access](./Cloudflare.md#pre
 ### Preview review route
 
 [`src/integrations/sitedrift-route.ts`](../src/integrations/sitedrift-route.ts)
-runs the preview proxy from the locked `sitedrift` development dependency.
-It is constrained to `/__sitedrift/*`, accepts only `GET` and `HEAD`, and fixes
-the LIVE destination to `https://jseverino.com`. It shares no bindings
-with the contact form, exposes no D1, and cannot forward contact-form writes.
+runs the read-only preview proxy of the locked `sitedrift` development
+dependency in the site's Worker
+([Deployment Preview Review](./Deployment-Preview-Review.md)):
 
-The review shell and proxy configuration are generated only for non-`main`
-branches. Without them the route fails closed with `404`. It forwards
-only content-negotiation headers to LIVE, never cookies or authorization.
-Hosted notes stay in browser `localStorage`. See
-[Deployment Preview Review](./Deployment-Preview-Review.md).
+- It owns only `/__sitedrift/*`, accepts only `GET` and `HEAD`, and fixes the
+  LIVE destination to `https://jseverino.com` at build time.
+- It answers `404` on the production hosts and on any build without sitedrift's
+  generated configuration, which only a branch preview has. The
+  `sitedrift-production` WAF rule also blocks the path at the edge.
+- It forwards only content-negotiation headers to LIVE (`accept`,
+  `accept-language`, conditional and range headers, `user-agent`), never
+  cookies, `authorization` or Access headers, and drops LIVE's `set-cookie`.
+- Of the Worker's bindings it reads the assets alone, never D1 or the Turnstile
+  secret, and it cannot forward a contact-form write.
+- Its responses carry the site's security headers, and a LIVE page is served
+  under the one CSP written at request time: a nonce for the bridge script
+  sitedrift injects, plus a hash for each inline script and style of the
+  fetched page.
+- Review notes stay in the browser's `localStorage`, out of reach of the
+  sitedrift MCP. The review frames run trusted first-party preview code.
 
 ### Content security policy
 
@@ -212,12 +222,6 @@ take Astro's static headers, so the option delivers the policy in a `<meta>`
 element, which browsers ignore for `frame-ancestors`, `report-to`, and
 `report-uri`. `build-csp` does the same hashing and writes response headers,
 where all of those directives apply.
-
-The one request-time CSP is the preview review proxy
-([`src/integrations/sitedrift-route.ts`](../src/integrations/sitedrift-route.ts)).
-It serves markup fetched while the request runs, so it generates a nonce for
-the bridge script sitedrift injects and adds a hash for each inline script and
-style in the fetched page. It is not served on production (`404` there).
 
 The policy builder and the inline scan are pinned by unit tests
 ([`tests/unit/csp.test.ts`](../tests/unit/csp.test.ts)), as is the

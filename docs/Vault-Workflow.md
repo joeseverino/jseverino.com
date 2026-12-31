@@ -46,7 +46,7 @@ The sync writes only the fields [`contracts/content.v1.json`](../contracts/conte
 
 ## Site identity
 
-Site identity lives in [`src/lib/site.ts`](../src/lib/site.ts), derived from the instance primitives in [`src/lib/site-config.ts`](../src/lib/site-config.ts) ([Blueprint Setup](./Blueprint-Setup.md)). The vault holds prose content only.
+Site identity lives in [`src/lib/site.ts`](../src/lib/site.ts), derived from the instance primitives in [`src/lib/site-config.ts`](../src/lib/site-config.ts). The vault holds prose content only.
 
 ## Technology taxonomy
 
