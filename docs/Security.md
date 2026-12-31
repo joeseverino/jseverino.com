@@ -159,8 +159,8 @@ dependency in the site's Worker
 - It forwards only content-negotiation headers to LIVE (`accept`,
   `accept-language`, conditional and range headers, `user-agent`), never
   cookies, `authorization` or Access headers, and drops LIVE's `set-cookie`.
-- Of the Worker's bindings it reads the assets alone, never D1 or the Turnstile
-  secret, and it cannot forward a contact-form write.
+- Of the Worker's bindings it receives the assets alone, never D1 or the
+  Turnstile secret, and it cannot forward a contact-form write.
 - Its responses carry the site's security headers, and a LIVE page is served
   under the one CSP written at request time: a nonce for the bridge script
   sitedrift injects, plus a hash for each inline script and style of the

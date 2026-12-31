@@ -10,6 +10,6 @@ import { cspReportUri } from '../lib/site-config.ts';
 
 export const ALL: APIRoute = async ({ request }) => {
   const nonce = randomNonce();
-  // A copy: sitedrift takes the bindings as an open record, which the generated Env interface is not.
-  return withPreviewPolicy(await createPreviewHandler({ nonce }).fetch(request, { ...env }), nonce, cspReportUri);
+  // The assets binding alone, so the proxy cannot reach D1 or the Turnstile secret.
+  return withPreviewPolicy(await createPreviewHandler({ nonce }).fetch(request, { ASSETS: env.ASSETS }), nonce, cspReportUri);
 };

@@ -33,10 +33,11 @@ A single gate (`mise run built:weight`) is for iterating on a failure.
 
 ## Boundaries
 
-- `src/content/` and `public/assets/` are synced snapshots of a private vault.
-  Never edit them by hand; `mise run sync:content` rewrites them. A sync that
-  changes a file no one edited can mean the vault is behind the repository:
-  read that file's `git log` before committing the change.
+- `src/content/` is a synced snapshot of a private vault. Never edit it by
+  hand; `mise run sync:content` rewrites it. A sync that changes a file no one
+  edited can mean the vault is behind the repository: read that file's
+  `git log` before committing the change. Under `public/assets/`, the
+  `make:*` tasks write the icons, marks and Open Graph cards.
 - Generated files are written by their sync script and checked by
   `mise run checks:contracts`: the token block in `src/styles/tokens.css`
   (`mise run sync:tokens`), and `src/generated/content-schema.ts`.
