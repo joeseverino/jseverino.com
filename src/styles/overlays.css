@@ -110,7 +110,9 @@
 
   /* One fade and backdrop treatment for the mobile nav and the lightbox. */
   .mobile-nav,
-  .lightbox {
+  .lightbox,
+  .mobile-nav::backdrop,
+  .lightbox::backdrop {
     opacity: 0;
     transition:
       opacity var(--motion-duration-deliberate) var(--motion-ease-standard),
@@ -122,11 +124,6 @@
   .lightbox::backdrop {
     background: color-mix(in oklch, var(--color-bg) 72%, transparent);
     backdrop-filter: blur(var(--blur-chrome));
-    opacity: 0;
-    transition:
-      opacity var(--motion-duration-deliberate) var(--motion-ease-standard),
-      display var(--motion-duration-deliberate) allow-discrete,
-      overlay var(--motion-duration-deliberate) allow-discrete;
   }
 
   .mobile-nav:popover-open,
