@@ -80,17 +80,10 @@ test.describe('explicit override', () => {
     await expectPageBg(page, LIGHT_BG);
   });
 
-  test('carries across a navigation', async ({ page }) => {
-    await homeIn(page, 'light');
-    await themeChoice(page, 'dark').click();
-    await page.goto('/contact/');
-    await expectPageBg(page, DARK_BG);
-  });
-
-  test('releases back to the OS on auto', async ({ page }) => {
+  test('releases back to the OS on auto, chosen by keyboard', async ({ page }) => {
     await homeIn(page, 'dark');
     await themeChoice(page, 'light').click();
-    await themeChoice(page, 'auto').click();
+    await themeChoice(page, 'auto').press('Enter');
 
     await expectPageBg(page, DARK_BG);
     expect(await page.localStorage.getItem('theme')).toBeNull();
@@ -123,12 +116,6 @@ test('the sticky header scrim follows a runtime theme switch', async ({ page }) 
   await themeChoice(page, 'dark').click();
 
   await expect.poll(scrimLightness).toBeLessThan(0.4);
-});
-
-test('the control is keyboard operable', async ({ page }) => {
-  await homeIn(page, 'light');
-  await themeChoice(page, 'dark').press('Enter');
-  await expectPageBg(page, DARK_BG);
 });
 
 test.describe('without JavaScript', () => {

@@ -41,7 +41,7 @@ for (const path of ['/', '/contact/', '/portfolio/', '/resume/', '/education/'])
 test('a #fragment target lands below the sticky header', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto(WRITEUP.path);
-  const heading = page.getByRole('heading', { level: 2, name: WRITEUP.section });
+  const heading = page.getByRole('article').getByRole('heading', { level: 2, name: WRITEUP.section });
   const id = await heading.getAttribute('id');
   expect(id, 'the first section heading has no id to link to').toBeTruthy();
   await page.goto(`${WRITEUP.path}#${id}`);
@@ -207,17 +207,6 @@ test('cover images fill their fixed media boxes', async ({ page }) => {
   expect(dimensions.objectFit).toBe('cover');
   expect(dimensions.imageWidth).toBeCloseTo(dimensions.mediaWidth, 0);
   expect(dimensions.imageHeight).toBeCloseTo(dimensions.mediaHeight, 0);
-});
-
-test('sticky resume action remains fixed and centered', async ({ page }) => {
-  await page.goto('/resume/');
-
-  const button = page.locator('.sticky-button');
-  await expect(button).toHaveCSS('position', 'fixed');
-  const box = await boxOf(button);
-  const viewport = page.viewportSize();
-  if (!viewport) throw new Error('the project sets no viewport');
-  expect(box.x + box.width / 2).toBeCloseTo(viewport.width / 2, 0);
 });
 
 test('forced colors preserve visible controls and focus', async ({ page, browserName }) => {

@@ -1,6 +1,5 @@
 import { site } from '../../src/lib/site.ts';
 import { type ConsoleMessage, expect, isWebKitInterceptionBlobError, test } from './helpers/test.ts';
-import { WRITEUP } from './helpers/writeups.ts';
 
 const turnstileFeaturePolicyWarnings = new Set(['autoplay', 'cross-origin-isolated', 'keyboard-map', 'xr-spatial-tracking']);
 
@@ -45,14 +44,6 @@ test('every primary navigation link opens a page that answers 200 and has a head
   }
 });
 
-test('a writeup page shows its title and an article with section headings', async ({ page }) => {
-  await page.goto(WRITEUP.path);
-  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-  const article = page.getByRole('article');
-  await expect(article).not.toBeEmpty();
-  await expect(article.getByRole('heading', { level: 2, name: WRITEUP.section })).toBeVisible();
-});
-
 test('representative routes emit no browser warnings or errors', async ({ page }) => {
   const diagnostics: string[] = [];
   page.on('pageerror', (err) => diagnostics.push(`pageerror: ${err.message}`));
@@ -68,7 +59,7 @@ test('representative routes emit no browser warnings or errors', async ({ page }
     }
   });
   for (const route of ['/', '/portfolio/', '/resume/', '/contact/']) {
-    await page.goto(route, { waitUntil: 'load' });
+    await page.goto(route);
     // Two frames past load: post-load handlers have run and painted.
     await page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
   }
