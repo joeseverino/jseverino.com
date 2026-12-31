@@ -71,9 +71,8 @@ upstream contract:
   `src/styles/tokens.css`. `mise run sync:tokens --check` performs the same
   projection without writing and fails on drift. Each projection embeds the upstream token
   SHA-256 digest for provenance.
-- `bin/make-icons.ts`, `bin/make-og-image.ts`, and `bin/make-github-social.ts`
-  import `markSvg` / `renderCard` from `branding-engine` and pass it the
-  synced `BRAND`. The engine is generic; the tokens supply the color.
+- `bin/make-icons.ts` and `bin/make-card.ts` import `markSvg` and `renderCard`
+  from `branding-engine` and pass them the synced brand. The engine is generic; the tokens supply the color.
 - The generated assets in `public/assets/` are committed. `mise run checks:contracts`
   runs `make:icons --check`, which fails when the vector marks (`favicon.svg`,
   `mark.svg`, `wordmark-caps.svg`) differ from what the engine renders. To restyle the brand,
