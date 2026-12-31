@@ -1,11 +1,11 @@
 ---
-import BaseLayout from '@layouts/BaseLayout.astro';
-import { writeupPath } from '@lib/site-config.ts';
-import Image from '@components/Image.astro';
-import Lightbox from '@components/Lightbox.astro';
-import ArticleView from '@components/content/ArticleView.astro';
-import ContentBody from '@components/content/ContentBody.astro';
-import { getWriteups } from '@lib/content.ts';
+import BaseLayout from '#layouts/BaseLayout.astro';
+import { writeupPath } from '#lib/site-config.ts';
+import Image from '#components/Image.astro';
+import Lightbox from '#components/Lightbox.astro';
+import ArticleView from '#components/content/ArticleView.astro';
+import ContentBody from '#components/content/ContentBody.astro';
+import { getWriteups } from '#lib/content.ts';
 
 export async function getStaticPaths() {
   return (await getWriteups()).map((writeup) => ({

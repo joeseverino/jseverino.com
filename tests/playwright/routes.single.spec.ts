@@ -1,8 +1,6 @@
-import { expect, sitemapPaths, test } from './helpers/test.ts';
+import { expect, test } from './helpers/test.ts';
 
-// Route-level responses: every sitemap page, plus the endpoint and error routes
-// the sitemap cannot reach. Named *.single so the config runs them only on
-// chromium-desktop: the responses are engine-independent.
+// The endpoint and error routes the sitemap does not list.
 
 test('robots.txt serves plain text and points at the sitemap', async ({ request }) => {
   const response = await request.get('/robots.txt');
@@ -30,11 +28,4 @@ test('an unknown route returns 404 and renders the not-found page', async ({ pag
   expect(response?.status()).toBe(404);
   await expect(page.locator('h1')).toHaveText('Page Not Found');
   await expect(page.getByRole('link', { name: 'View Portfolio' })).toBeVisible();
-});
-
-test('every sitemap page returns 200', async ({ request }) => {
-  for (const path of await sitemapPaths(request)) {
-    const response = await request.get(path);
-    expect(response.status(), `expected 200 from ${path}`).toBe(200);
-  }
 });

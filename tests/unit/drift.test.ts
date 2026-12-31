@@ -32,3 +32,9 @@ test('a bad invocation writes usage and exits 2, --help exits 0, and neither loa
     assert.match(lines.join('\n'), /usage: tool/);
   }
 });
+
+test('a refused API call rejects, so it never reads as a clean check', async () => {
+  const survey = () => Promise.reject(new Error('GET /thing → 403'));
+  const main = toolMain({ usage: '', commandLine: 'tool', setup: () => ({ target: 'thing', source: 'thing.json', survey, apply: async () => {} }) });
+  await assert.rejects(main({ argv: ['check'], write: () => {} }), /GET \/thing → 403/);
+});

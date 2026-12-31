@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { afterEach, beforeEach, describe, test } from 'node:test';
+import { beforeEach, describe, test } from 'node:test';
 import { publishDist, README } from '../../bin/lib/dist.ts';
 import { git } from '../../bin/lib/git.ts';
 import { runSync } from '../../bin/lib/run.ts';
 import { DIST_BRANCH, SITE_REPOSITORY } from '../../src/lib/site-config.ts';
 import { tempDir, write as writeFile } from './helpers/fs.ts';
+import './helpers/hermetic-git.ts';
 
 let root: string;
 let origin: string;
@@ -35,10 +36,10 @@ const fakeApi = async (url: string, init: RequestInit) => {
   if (route === '/git/commits') {
     const parents = body.parents.flatMap((parent) => ['-p', parent]);
     const sha = runSync('git', ['commit-tree', body.tree, ...parents, '-m', body.message], { cwd: origin, env: API_IDENTITY });
-    return new Response(JSON.stringify({ sha }), { status: 201 });
+    return Response.json({ sha }, { status: 201 });
   }
   git(origin, 'update-ref', body.ref ?? route.replace('/git/refs/', 'refs/'), body.sha);
-  return new Response('{}', { status: 200 });
+  return Response.json({});
 };
 const publishSigned = () => publishDist({ repo, dir: site, sha: head(), push: true, token: 'token', repository: SITE_REPOSITORY, fetch: fakeApi });
 
@@ -50,19 +51,13 @@ beforeEach(() => {
   site = path.join(root, 'site');
   git(root, 'init', '--bare', '--quiet', '-b', 'main', origin);
   git(root, 'init', '--quiet', '-b', 'main', repo);
-  for (const directory of [repo, origin]) {
-    git(directory, 'config', 'commit.gpgsign', 'false');
-    git(directory, 'config', 'core.hooksPath', '/dev/null');
-  }
   git(repo, 'remote', 'add', 'origin', origin);
   fs.writeFileSync(path.join(repo, 'README.md'), 'source\n');
   git(repo, 'add', '.');
-  git(repo, '-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '--quiet', '-m', 'source');
+  git(repo, 'commit', '--quiet', '-m', 'source');
   write('index.html', '<h1>home</h1>');
   write('about/index.html', '<h1>about</h1>');
 });
-
-afterEach(() => fs.rmSync(root, { recursive: true, force: true }));
 
 describe('publishDist', () => {
   test('creates the branch from the directory alone', async () => {
@@ -164,7 +159,7 @@ describe('publishDist through the API', () => {
   });
 
   test('a failed API call still removes the staging ref', async () => {
-    const failing = (): Promise<Response> => Promise.resolve(new Response('{"message":"nope"}', { status: 500 }));
+    const failing = async () => Response.json({ message: 'nope' }, { status: 500 });
     await assert.rejects(publishDist({ repo, dir: site, sha: head(), push: true, token: 'token', repository: SITE_REPOSITORY, fetch: failing }), /500/);
     assert.equal(git(origin, 'for-each-ref', 'refs/dist-staging'), '');
   });

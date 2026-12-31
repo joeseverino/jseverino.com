@@ -1,6 +1,6 @@
 ---
-import { metaLine, type SoftwareEntry } from '@lib/software.ts';
-import { writeupPath } from '@lib/site-config.ts';
+import { metaLine, type SoftwareEntry } from '#lib/software.ts';
+import { writeupPath } from '#lib/site-config.ts';
 
 type Props = { entry: SoftwareEntry };
 const { entry } = Astro.props;
@@ -13,26 +13,19 @@ function formatDownloads(n: number): string {
   return String(n);
 }
 
-const registryLabel = pkg ? (pkg.registry === 'pypi' ? 'PyPI' : 'npm') : null;
-const titleHref = entry.repoUrl ?? pkg?.url;
+const install = pkg && `npm i ${entry.title}`;
 ---
 
 <li class="software-card">
   <div class="card-surface">
     <div class="software-card-head">
       <h2 class="software-card-title">
-        {titleHref ? (
-          <a href={titleHref} target="_blank" rel="noopener">{entry.title}</a>
-        ) : (
-          entry.title
-        )}
+        <a href={entry.repoUrl} target="_blank" rel="noopener">{entry.title}</a>
       </h2>
       {(pkg || entry.selfHosted || entry.archived) && (
         <div class="software-badges">
           {pkg && (
-            <span class={`pill pill--meta pill--${pkg.registry}`}>
-              {registryLabel}{pkg.version ? ` v${pkg.version}` : ''}
-            </span>
+            <span class="pill pill--meta pill--npm">npm{pkg.version && ` v${pkg.version}`}</span>
           )}
           {pkg?.downloadsPerMonth != null && (
             <span class="pill pill--meta"><span aria-hidden="true">↓</span>&nbsp;{formatDownloads(pkg.downloadsPerMonth)}/mo</span>
@@ -45,10 +38,10 @@ const titleHref = entry.repoUrl ?? pkg?.url;
 
     <p class="software-card-summary">{entry.description}</p>
 
-    {pkg && (
+    {install && (
       <div class="terminal-block software-install">
-        <code class="software-install-cmd"><span class="prompt">$</span> {pkg.install}</code>
-        <button class="software-copy" type="button" hidden data-copy={pkg.install} aria-label={`Copy command: ${pkg.install}`}>
+        <code class="software-install-cmd"><span class="prompt">$</span> {install}</code>
+        <button class="software-copy" type="button" hidden data-copy={install} aria-label={`Copy command: ${install}`}>
           <span class="copy-label">Copy</span>
         </button>
       </div>
@@ -57,11 +50,9 @@ const titleHref = entry.repoUrl ?? pkg?.url;
     {meta && <p class="software-meta">{meta}</p>}
 
     <div class="software-links">
-      {entry.repoUrl && (
-        <a href={entry.repoUrl} target="_blank" rel="noopener">GitHub <span aria-hidden="true">↗</span></a>
-      )}
+      <a href={entry.repoUrl} target="_blank" rel="noopener">GitHub <span aria-hidden="true">↗</span></a>
       {pkg && (
-        <a href={pkg.url} target="_blank" rel="noopener">{registryLabel} <span aria-hidden="true">↗</span></a>
+        <a href={`https://www.npmjs.com/package/${entry.title}`} target="_blank" rel="noopener">npm <span aria-hidden="true">↗</span></a>
       )}
       {entry.writeupSlug && (
         <a class="software-writeup" href={writeupPath(entry.writeupSlug)}>Read the writeup <span aria-hidden="true">→</span></a>

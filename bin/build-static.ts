@@ -1,12 +1,12 @@
-// `astro build`, then the CSP hashes. The build is the same for production and a preview:
+// `astro build`, then the embeddable stylesheet and the CSP hashes. The build is the same for production and a preview:
 // a preview deploy wraps it afterwards (bin/wrap-preview.ts). The output dir comes from
 // src/lib/build-output.ts (shared with astro.config.ts).
 
-import path from 'node:path';
 import { buildOutDir, headersTemplate } from '../src/lib/build-output.ts';
 import { permittedContentRoot } from '../src/lib/content-root.ts';
 import { fromRoot, siteRoot } from '../src/lib/site-root.ts';
 import { buildCsp } from './build-csp.ts';
+import { buildEmbed } from './build-embed.ts';
 import { cli, flag } from './lib/args.ts';
 import { jsonLogs, spawnResult } from './lib/run.ts';
 
@@ -25,12 +25,11 @@ function run(command: string, args: readonly string[]): void {
   if (code !== 0) process.exit(code);
 }
 
-// Before the build, so Astro copies it to the output (/content-index.json, gated by Access).
-run(process.execPath, [path.join(siteRoot, 'bin/make-content-index.ts')]);
 // Under `site --json`, Astro's JSON logger: one {message,label,level} line per event.
 // Otherwise silent, unless --timings asks for the summary: a passing build has
 // nothing to say, and Astro prints a fatal error and its stack at any level.
 const logs = jsonLogs() ? ['--json'] : values.timings ? [] : ['--silent'];
 // `astro` resolves from node_modules/.bin, which mise puts on PATH.
 run('astro', ['build', ...logs, ...(values.timings ? ['--timings'] : [])]);
+buildEmbed(fromRoot(buildOutDir));
 await buildCsp(fromRoot(buildOutDir), fromRoot(headersTemplate));

@@ -45,8 +45,3 @@ export function linkHref(doc: HastNode, rel: string): string | undefined {
   const href = link?.properties.href;
   return typeof href === 'string' ? href : undefined;
 }
-
-export function title(doc: HastNode): string | undefined {
-  const element = find(doc, (el) => el.tagName === 'title');
-  return element && textContent(element).trim();
-}

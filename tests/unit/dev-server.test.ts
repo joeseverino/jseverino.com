@@ -4,34 +4,26 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import http from 'node:http';
-import type { AddressInfo } from 'node:net';
 import path from 'node:path';
 import { after, test } from 'node:test';
 import { devLock, headStatus, servingDevServer } from '../../bin/site/dev-server.ts';
-import { scratchDirs } from './helpers/fs.ts';
+import { tempDir } from './helpers/fs.ts';
+import { listen } from './helpers/listen.ts';
 
 const server = http.createServer((request, response) =>
   (request.url === '/moved' ? response.writeHead(301, { location: '/' }) : response.writeHead(204)).end(),
 );
-await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
-const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}/`;
-const dirs = scratchDirs('dev-server-');
-after(() => {
-  server.close();
-  dirs.cleanup();
-});
+const url = `${await listen(server)}/`;
+after(() => server.close());
 
 // A port nothing listens on: one the kernel handed out, then closed.
 const closedUrl = async (): Promise<string> => {
-  const probe = http.createServer();
-  await new Promise<void>((resolve) => probe.listen(0, '127.0.0.1', resolve));
-  const { port } = probe.address() as AddressInfo;
-  await new Promise((resolve) => probe.close(resolve));
-  return `http://127.0.0.1:${port}/`;
+  await using probe = http.createServer();
+  return `${await listen(probe)}/`;
 };
 
 function root(lock?: unknown): string {
-  const dir = dirs.make();
+  const dir = tempDir('dev-server-');
   if (lock !== undefined) {
     fs.mkdirSync(path.join(dir, '.astro'));
     fs.writeFileSync(path.join(dir, '.astro/dev.json'), typeof lock === 'string' ? lock : JSON.stringify(lock));

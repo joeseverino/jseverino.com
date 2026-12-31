@@ -3,13 +3,17 @@
 #MISE hide=true
 set -eu
 
-mise generate task-docs --inject --output docs/Commands.md
+# Generated into a copy: the other docs gates read docs/Commands.md at the same time.
+copy=$(mktemp -d)
+trap 'rm -rf "$copy"' EXIT
+cp docs/Commands.md "$copy/Commands.md"
+mise generate task-docs --inject --output "$copy/Commands.md"
 
-# git diff exits 1 for a difference and above 1 when it cannot run; only a
+# diff exits 1 for a difference and above 1 when it cannot run; only a
 # difference earns the fix.
 status=0
-git diff --exit-code -- docs/Commands.md || status=$?
+diff -u docs/Commands.md "$copy/Commands.md" || status=$?
 if [ "$status" -eq 1 ]; then
-  echo 'fix: the task list in docs/Commands.md was stale and is now regenerated; review and commit it' >&2
+  echo 'fix: mise generate task-docs --inject --output docs/Commands.md, then commit it' >&2
 fi
 exit "$status"

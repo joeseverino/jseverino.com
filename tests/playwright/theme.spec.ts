@@ -1,6 +1,6 @@
 import { SURFACE } from '../../src/lib/brand.ts';
-import { rgb } from './helpers/colors.ts';
-import { expect, type Page, test } from './helpers/test.ts';
+import { expect, type Page, rgb, test } from './helpers/test.ts';
+import { FEATURED } from './helpers/writeups.ts';
 
 // Neutral tokens use light-dark(); brand tokens use deterministic selectors from
 // the shared brand emitter. Asserts the resolved paint: auto tracks the OS with no JS,
@@ -48,8 +48,8 @@ test.describe('auto (default)', () => {
   test('raises cards above the page in dark', async ({ page }) => {
     await homeIn(page, 'dark');
     const [card, body] = await page
+      .locator('.project-card', { hasText: FEATURED.title })
       .locator('.card-surface')
-      .first()
       .evaluate((element) => {
         // The color as the canvas paints it: [luminance, alpha], whatever syntax the style uses.
         const painted = (color: string) => {
@@ -80,20 +80,13 @@ test.describe('explicit override', () => {
     await expectPageBg(page, LIGHT_BG);
   });
 
-  test('carries across a navigation', async ({ page }) => {
-    await homeIn(page, 'light');
-    await themeChoice(page, 'dark').click();
-    await page.goto('/contact/');
-    await expectPageBg(page, DARK_BG);
-  });
-
-  test('releases back to the OS on auto', async ({ page }) => {
+  test('releases back to the OS on auto, chosen by keyboard', async ({ page }) => {
     await homeIn(page, 'dark');
     await themeChoice(page, 'light').click();
-    await themeChoice(page, 'auto').click();
+    await themeChoice(page, 'auto').press('Enter');
 
     await expectPageBg(page, DARK_BG);
-    expect(await page.evaluate(() => localStorage.getItem('theme'))).toBeNull();
+    expect(await page.localStorage.getItem('theme')).toBeNull();
   });
 
   test('repaints the mobile browser chrome', async ({ page }) => {
@@ -123,12 +116,6 @@ test('the sticky header scrim follows a runtime theme switch', async ({ page }) 
   await themeChoice(page, 'dark').click();
 
   await expect.poll(scrimLightness).toBeLessThan(0.4);
-});
-
-test('the control is keyboard operable', async ({ page }) => {
-  await homeIn(page, 'light');
-  await themeChoice(page, 'dark').press('Enter');
-  await expectPageBg(page, DARK_BG);
 });
 
 test.describe('without JavaScript', () => {

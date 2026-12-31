@@ -1,11 +1,6 @@
 // The `test` every browser spec imports in place of Playwright's own.
-import { readFile } from 'node:fs/promises';
-import { type APIRequestContext, test as base, type ConsoleMessage, expect, type Locator, type Page } from '@playwright/test';
-import { buildOutDir } from '../../../src/lib/build-output.ts';
+import { test as base, type ConsoleMessage, type Locator, type Page } from '@playwright/test';
 import { TURNSTILE_ORIGIN } from '../../../src/lib/csp.ts';
-import { SITE_ORIGIN } from '../../../src/lib/site-config.ts';
-import { fromRoot } from '../../../src/lib/site-root.ts';
-import { sitemapUrls } from '../../../src/lib/sitemap.ts';
 
 export * from '@playwright/test';
 
@@ -13,7 +8,8 @@ const upgrade = /(?:^|;)\s*upgrade-insecure-requests\s*(?=;|$)/;
 
 export const test = base.extend({
   // The preview serves production's CSP over plain http, and WebKit, unlike Chromium and
-  // Firefox, upgrades localhost under upgrade-insecure-requests, so no subresource loads.
+  // Firefox, upgrades localhost under upgrade-insecure-requests, so no subresource loads;
+  // Playwright's bypassCSP leaves that upgrade on.
   // Production keeps the directive; WebKit's local pages drop it.
   context: async ({ context, browserName, baseURL }, use) => {
     if (browserName === 'webkit' && baseURL) {
@@ -35,12 +31,6 @@ export const test = base.extend({
     await use(context);
   },
 });
-
-// Readiness: fonts resolved and eager images decoded, instead of networkidle.
-export async function settle(page: Page): Promise<void> {
-  await page.evaluate(() => document.fonts.ready.then(() => undefined));
-  await expect.poll(() => page.evaluate(() => [...document.images].filter((img) => img.loading !== 'lazy').every((img) => img.complete))).toBe(true);
-}
 
 // Any route turns on Playwright's WebKit interception for every request, and that fails
 // Turnstile's blob: load (shown on Turnstile's own demo page), so this error is the harness's.
@@ -68,25 +58,8 @@ export async function boxOf(locator: Locator): Promise<{ x: number; y: number; w
   return box;
 }
 
-// Every page the sitemap lists, as a path on the server under test, since each <loc>
-// names the canonical origin. Each sitemap file it reads must answer 200.
-export async function sitemapPaths(request: APIRequestContext): Promise<string[]> {
-  const pathOf = (url: string) => (url.startsWith('/') ? url : new URL(url).pathname);
-  const urls = await sitemapUrls('/sitemap-index.xml', async (url) => {
-    const response = await request.get(pathOf(url));
-    expect(response.status(), `expected 200 from ${pathOf(url)}`).toBe(200);
-    return response.text();
-  });
-  expect(urls, 'the sitemap lists no page').not.toHaveLength(0);
-  return urls.map(pathOf);
-}
-
-// The pages the served build's sitemap lists, read from its files, for a spec that makes one test
-// per page when it loads. Playwright starts the web server, and with it the build, before it
-// loads any spec, and every worker reads the same files, so each one lists the same tests.
-export async function builtSitemapPaths(): Promise<string[]> {
-  const read = (url: string) => readFile(fromRoot(buildOutDir, new URL(url, SITE_ORIGIN).pathname), 'utf8');
-  const paths = (await sitemapUrls('/sitemap-index.xml', read)).map((url) => new URL(url).pathname);
-  if (paths.length === 0) throw new Error(`the sitemap in ${buildOutDir} lists no page`);
-  return paths;
+// A #rrggbb color as getComputedStyle reports it.
+export function rgb(hex: string): string {
+  const [r, g, b] = [1, 3, 5].map((start) => Number.parseInt(hex.slice(start, start + 2), 16));
+  return `rgb(${r}, ${g}, ${b})`;
 }

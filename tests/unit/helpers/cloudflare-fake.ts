@@ -39,9 +39,8 @@ export function createCloudflareFake(seed: FakeState, token: string) {
   let next = 1;
   const newId = (prefix: string) => `${prefix}-new-${next++}`;
 
-  const ok = (result: unknown, extra: Fields = {}) => new Response(JSON.stringify({ success: true, errors: [], result, ...extra }), { status: 200 });
-  const fail = (status: number, message: string) =>
-    new Response(JSON.stringify({ success: false, errors: [{ code: status, message }], result: null }), { status });
+  const ok = (result: unknown, extra: Fields = {}) => Response.json({ success: true, errors: [], result, ...extra });
+  const fail = (status: number, message: string) => Response.json({ success: false, errors: [{ code: status, message }], result: null }, { status });
   const page = (items: unknown[], url: URL) => {
     const number = Number(url.searchParams.get('page') ?? 1);
     const size = Number(url.searchParams.get('per_page') ?? 50);

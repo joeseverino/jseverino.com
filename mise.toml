@@ -1,25 +1,15 @@
-# The toolchain, the environment, the entry points and the tools.
+# The toolchain, the environment, the entry points and the tools. docs/Development.md
+# explains the tasks.
 #
-#   mise run <task>      first installs the npm packages when package.json or
-#                        package-lock.json changed ([deps.npm]), then the task
-#   mise tasks --hidden  every gate too, each with what its pass guarantees
-#
-# A gate is a task named <job>:<gate>, declared in its job's file under
-# mise-tasks/ (mise-tasks/checks.toml for checks:*). checks:* run before a
-# build, built:* against the build in .cloudflare/output/, browser:* in a browser.
-# Each aggregate runs its job by glob (`mise run -c 'checks:*'`), so a gate
-# added there runs locally and in CI with no second list to edit. Every gate is
-# `hide = true`: the glob and `mise run <gate>` still reach it. `-c` keeps going
-# past a failure and names every gate that failed. Under `-c` a task whose
-# dependency failed still starts, so no built:* gate depends on the build: the
-# aggregates run the build first and the built:* gates only after it succeeded.
-# No gate declares `sources`: a verdict also turns on the environment and on
-# files no list would name. Commands that run in sequence are a `run` array; a
-# body that branches or keeps a status is a file under mise-tasks/.
+# A gate is a hidden task named <job>:<gate> under mise-tasks/. Its job's aggregate
+# runs it by glob, so it is listed nowhere else, and it declares no `sources`: a
+# verdict also turns on the environment and on files no list would name. Under `-c`
+# a task whose dependency failed still starts, so a built:* gate never depends on
+# the build. A body that branches or keeps a status is a file under mise-tasks/.
 
 # The mise these tasks run on: the floor for every machine and the release CI
 # installs (.github/actions/setup). Renovate moves it after its release-age hold.
-min_version = "2026.12.6"
+min_version = "2026.12.22"
 
 [settings]
 # [deps.npm] needs it.
@@ -95,33 +85,19 @@ depends = ["packages"]
 # A tool only one gate or task runs is lazy, installed on its first run; one
 # the registry does not describe names the commands that install it (lazy_bins).
 [tools]
-node = "26.15.0"
+node = "26.15.1"
 # npm installs as its own tool, never the one Node bundles; Renovate's npm
 # manager writes package-lock.json with this release.
 npm = "12.2.3"
 lychee = "0.24.2"
-biome = "2.6.7"
-zizmor = { version = "1.33.1", lazy = true }
-jactionlint = { version = "2.7.1", workflow = "release.yaml", lazy = true }
-# checks:shellcheck, and jactionlint on every workflow `run:` script.
+biome = "2.6.12"
+zizmor = { version = "1.34.0", lazy = true }
+arbitre = { version = "3.2.0", lazy = true }
+# checks:shellcheck, and arbitre on every workflow `run:` script.
 shellcheck = { version = "0.12.0", lazy = true }
 # make:font's uvx.
-uv = { version = "0.13.14", lazy = true }
-vale = { version = "3.31.0", lazy = true }
-
-# checks:renovate's validator.
-[tools."npm:renovate"]
-version = "45.30.1"
-lazy = true
-lazy_bins = ["renovate-config-validator"]
-# re2's install script fetches the RE2 binding Renovate compiles regexes with
-# in production; without it Renovate falls back to JavaScript's RegExp, which
-# accepts patterns RE2 refuses.
-allow_builds = ["re2"]
-# Yarn's lead maintainer published @yarnpkg/libzip 3.2.2 by hand,
-# registry-signed but without the GitHub Actions provenance 3.2.0 and 3.2.1
-# carried.
-trust_policy_excludes = ["@yarnpkg/libzip@3.2.2"]
+uv = { version = "0.14.0", lazy = true }
+vale = { version = "3.33.2", lazy = true }
 
 # ------------------------------------------------------------ entry points
 # The aggregates CI's jobs and the inner loop run, and the builds they serve.
@@ -144,7 +120,7 @@ lock = ["gate", "heavy"]
 
 [tasks.build]
 extends = "heavy"
-description = "Build what every deploy ships: the writeup index, astro build, then the CSP hashes"
+description = "Build what every deploy ships: astro build, the embeddable stylesheet, then the CSP hashes"
 timeout = "10m"
 run = "node bin/build-static.ts"
 
@@ -217,7 +193,7 @@ description = "Apply Biome's safe fixes and formatting to the files biome.jsonc 
 run = "biome check --write"
 
 [tasks."sync:content"]
-description = "Pull published content from the vault into the repo"
+description = "Pull published content from the vault into `src/content/`, overwriting any edit made there by hand"
 raw_args = true
 run = "node bin/sync-content.ts"
 
@@ -295,7 +271,7 @@ arg "<database>" help="The local database or production" {
 run = "node bin/d1-schema.ts $usage_database"
 
 [tasks.lighthouse]
-description = "Run Lighthouse against the live site with the URLs and floors in `tests/lighthouse.json` (needs Chrome; CI runs it weekly)"
+description = "Run Lighthouse against the live site with the URLs and floors in `tests/lighthouse.json` (needs Playwright's Chromium, or `CHROME_PATH`; CI runs it weekly)"
 run = "node bin/lighthouse-check.ts"
 
 [tasks."make:icons"]
@@ -305,27 +281,22 @@ run = "node bin/make-icons.ts"
 
 [tasks."make:og"]
 description = "Regenerate the Open Graph card"
-run = "node bin/make-og-image.ts"
-
-[tasks."make:embed"]
-description = "Regenerate `public/embed/bundle.css`, the embeddable stylesheet (brand vars, base.css, inlined Inter)"
-raw_args = true
-run = "node bin/make-embed-bundle.ts"
+run = "node bin/make-card.ts og"
 
 [tasks."make:social"]
 description = "Regenerate the GitHub social preview"
-run = "node bin/make-github-social.ts"
+run = "node bin/make-card.ts social"
 
 [tasks."snapshot:github"]
 description = "Refresh the committed GitHub repo snapshot, the only source the portfolio Software list reads for repos"
 run = "node bin/snapshot-github.ts"
 
 [tasks."snapshot:software"]
-description = "Refresh the committed PyPI/npm snapshot (versions, monthly downloads); fails without writing if any lookup fails"
+description = "Refresh the committed npm snapshot (versions, monthly downloads); fails without writing if any lookup fails"
 run = "node bin/snapshot-software.ts"
 
 [tasks."sign:security"]
-description = "Re-sign `public/.well-known/security.txt`"
+description = "Re-sign `public/.well-known/security.txt` with the security@ key, after an edit, a new `Expires` or a rotated key"
 interactive = true
 run = "node bin/sign-security.ts"
 

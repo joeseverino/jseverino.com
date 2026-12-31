@@ -1,4 +1,4 @@
-import { getAllTags, getTechnologyGroups } from '@lib/content.ts';
+import { getAllTags, getTechnologyGroups } from '#lib/content.ts';
 
 const collator = new Intl.Collator('en', { sensitivity: 'base' });
 

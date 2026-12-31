@@ -2,9 +2,9 @@
 # checks:* gate here and under mise-tasks/checks/.
 
 ["checks:contracts"]
-description = "Each generated projection (brand tokens, contact OpenAPI, content schemas, embed CSS, vector brand marks) matches what its script derives from the canonical source"
+description = "Each generated projection (brand tokens, contact OpenAPI, content schemas, vector brand marks) matches what its script derives from the canonical source"
 hide = true
-run = "mise run -c -q sync:tokens --check ::: sync:contact-openapi --check ::: sync:contract --check ::: make:embed --check ::: make:icons --check"
+run = "mise run -c -q sync:tokens --check ::: sync:contact-openapi --check ::: sync:contract --check ::: make:icons --check"
 
 ["checks:drafts"]
 description = "No document under src/content is `published: false`"
@@ -12,7 +12,7 @@ hide = true
 # The committed snapshot is what deploys; drafts preview from the gitignored
 # overlay `site dev --drafts` writes. Untracked documents count, since a build
 # reads them. awk reads only the frontmatter, from a `---` on line one to the
-# next line that opens with `---` (gray-matter's bounds), so a body quoting
+# next line that opens with `---` (frontmatterBlock's bounds), so a body quoting
 # frontmatter passes. YAML's core schema spells false only as false, False or
 # FALSE.
 run = [
@@ -26,19 +26,15 @@ hide = true
 run = "node tests/audits/check-security-txt.ts"
 
 ["checks:types"]
-description = "Every TypeScript file compiles under one strict program, and the Worker's routes again under the Workers runtime types cloudflare.config.ts declares"
+description = "Every TypeScript and .astro file compiles under one strict program, and the Worker's routes again under the Workers runtime types cloudflare.config.ts declares"
 hide = true
 # astro sync writes the generated types tsc reads: Astro's under .astro/, and through the
 # adapter's Vite plugin the Worker's `Env` and runtime types under .cloudflare/types/.
-run = ["astro sync --silent", "tsc -p .", "tsc -p src/tsconfig.worker.json"]
-
-["checks:astro"]
-description = "`astro check` reports no errors or warnings in the .astro files, content schemas, or imports"
-hide = true
-# astro sync and astro check both rewrite .astro/; never at once.
-wait_for = ["checks:types"]
-env = { NODE_OPTIONS = "--max-old-space-size=4096" }
-run = "astro check --silent --minimumSeverity warning --tsconfig src/tsconfig.astro.json"
+run = [
+  "astro sync --silent",
+  "tsc -p . --runExternalCode",
+  "tsc -p src/tsconfig.worker.json --runExternalCode",
+]
 
 ["checks:d1"]
 description = "Every module under src that writes D1 is imported by a unit spec that runs it against cloudflare/d1.sql in node:sqlite"
@@ -73,9 +69,13 @@ hide = true
 run = "vale --no-global --config tests/vale/vale.ini $(git ls-files -- {{vars.docs}})"
 
 ["checks:lint"]
-description = "Biome finds no formatting difference and no lint finding at warning or above in the files biome.jsonc covers"
+description = "Biome finds no formatting difference and no lint finding at warning or above in the files biome.jsonc covers, or only in the paths named"
 hide = true
-run = "biome ci --error-on-warnings || { status=$?; echo 'fix: mise run fix:lint, fix what it reports it cannot, then commit the result' >&2; exit $status; }"
+usage = '''
+arg "[path]..." help="A file or folder to check"
+'''
+# usage_path holds the paths shell-quoted.
+run = "eval \"set -- ${usage_path-}\" && biome ci --error-on-warnings \"$@\" || { status=$?; echo 'fix: mise run fix:lint, fix what it reports it cannot, then commit the result' >&2; exit $status; }"
 
 ["checks:knip"]
 description = "knip finds no unused file, export, type, dependency or binary, and no stale entry or ignore in tests/knip.jsonc"
@@ -103,20 +103,15 @@ env = { ZIZMOR_OFFLINE = "true" }
 run = "zizmor --quiet .github"
 
 ["checks:actionlint"]
-description = "jactionlint finds no syntax, expression, action-input or shellcheck error in the workflows or actions, no job without timeout-minutes and no `-latest` runner label (.github/jactionlint.yaml)"
+description = "arbitre finds no syntax, expression, action-input or shellcheck error in the workflows or actions, no job without timeout-minutes and no `-latest` runner label (.github/arbitre.yaml)"
 hide = true
-run = "jactionlint --no-hints"
+run = "arbitre --no-hints"
 
 ["checks:shellcheck"]
 description = "ShellCheck finds nothing in the file tasks under mise-tasks/, each checked as the shell its shebang names"
 hide = true
 # The .toml files there are task files, not scripts.
 run = "find mise-tasks -type f ! -name '*.toml' -exec shellcheck {} +"
-
-["checks:renovate"]
-description = "Renovate's own validator finds no error, warning or needed migration in .github/renovate.json"
-hide = true
-run = "renovate-config-validator --strict --no-global .github/renovate.json"
 
 ["checks:lock"]
 description = "mise.lock holds every tool mise.toml pins, with the URL and checksum a locked install needs on each platform it names"

@@ -12,7 +12,7 @@ function recording(status: number, body: unknown) {
   const sent: RequestInit[] = [];
   const fetch: Fetch = async (_url, init) => {
     sent.push(init);
-    return new Response(JSON.stringify(body), { status });
+    return Response.json(body, { status });
   };
   return { sent, fetch };
 }

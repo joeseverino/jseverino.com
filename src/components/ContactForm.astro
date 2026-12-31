@@ -1,7 +1,7 @@
 ---
 import contactContract from '../../contracts/contact.v1.json' with { type: 'json' };
-import { site } from '@lib/site.ts';
-import { TURNSTILE_SCRIPT_URL } from '@lib/api/turnstile.ts';
+import { site } from '#lib/site.ts';
+import { TURNSTILE_SCRIPT_URL } from '#lib/api/turnstile.ts';
 
 const turnstileSiteKey = import.meta.env.PUBLIC_TURNSTILE_SITE_KEY ?? '';
 const fields = contactContract.request.properties;
@@ -18,7 +18,7 @@ if (!linkedin) throw new Error('ContactForm needs a LinkedIn entry in site.socia
 
 <div class="contact-intake">
   <p class="contact-fallback prose">If the form is unavailable, <a href={linkedin.href}>get in touch on LinkedIn</a>.</p>
-  <form class="contact-intake-form" action="/api/contact" method="post" aria-labelledby="page-title" data-timeout-ms={contactContract.runtime.submitTimeoutMs} hidden>
+  <form class="contact-intake-form" action="/api/contact" method="post" aria-label="Contact" data-timeout-ms={contactContract.runtime.submitTimeoutMs} hidden>
     <div class="contact-field">
       <label for="contact-name">Name</label>
       <input id="contact-name" name="name" autocomplete="name" required maxlength={fields.name.maxLength} />
@@ -80,11 +80,13 @@ if (!linkedin) throw new Error('ContactForm needs a LinkedIn entry in site.socia
 
       const data = new FormData(form);
       // Turnstile writes its token into the form; without one the API refuses the submission.
-      const token = String(data.get('cf-turnstile-response') ?? '');
+      const token = data.get('cf-turnstile-response');
       if (!token) {
         show('Please complete the verification challenge, then try again.', 'error');
         return;
       }
+      // The contract names the token turnstileToken, so the widget's own field stays out.
+      data.delete('cf-turnstile-response');
 
       button.disabled = true;
       form.setAttribute('aria-busy', 'true');
@@ -95,14 +97,7 @@ if (!linkedin) throw new Error('ContactForm needs a LinkedIn entry in site.socia
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           signal: AbortSignal.timeout(Number(form.dataset.timeoutMs)),
-          // The contract names the token turnstileToken, so the widget's own field stays out.
-          body: JSON.stringify({
-            ...Object.fromEntries(
-              [...data.entries()].filter(([name]) => name !== 'cf-turnstile-response'),
-            ),
-            sourceUrl: window.location.href,
-            turnstileToken: token,
-          }),
+          body: JSON.stringify({ ...Object.fromEntries(data), sourceUrl: window.location.href, turnstileToken: token }),
         });
         const result = (await response.json().catch(() => ({}))) as {
           ok?: boolean;

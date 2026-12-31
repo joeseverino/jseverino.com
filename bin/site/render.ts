@@ -21,7 +21,7 @@ export async function render({
   out,
   stdin = () => fs.readFileSync(0, 'utf8'),
 }: {
-  slug: string | undefined;
+  slug: string;
   document?: boolean;
   out: Output;
   stdin?: () => string;

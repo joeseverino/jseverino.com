@@ -1,6 +1,5 @@
 @layer components {
-  .prose li + li,
-  .content-flow li + li {
+  :is(.prose, .content-flow) li + li {
     margin-block-start: 0.35rem;
   }
 
@@ -8,9 +7,7 @@
     margin: 0;
   }
 
-  .home-content figure,
-  .prose figure,
-  .content-flow figure {
+  :is(.home-content, .prose, .content-flow) figure {
     margin-inline: auto;
 
     & img {
@@ -25,8 +22,7 @@
     }
   }
 
-  .home-content p:has(img) + p,
-  .prose p:has(img) + p {
+  :is(.home-content, .prose) p:has(img) + p {
     margin-block-start: 0.5rem;
     color: var(--color-muted);
     font-size: var(--font-ui);

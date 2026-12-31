@@ -144,13 +144,7 @@
     font-family: var(--font-mono);
   }
 
-  p > code,
-  li > code,
-  figcaption > code,
-  h1 > code,
-  h2 > code,
-  h3 > code,
-  h4 > code {
+  :is(p, li, figcaption, h1, h2, h3, h4) > code {
     padding-block: 0.1em;
     padding-inline: 0.42em;
     border: 1px solid var(--color-code-border);

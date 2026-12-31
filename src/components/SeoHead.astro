@@ -1,7 +1,7 @@
 ---
 import type { ImageMetadata } from 'astro';
 import { getImage } from 'astro:assets';
-import { site } from '@lib/site.ts';
+import { site } from '#lib/site.ts';
 
 type Breadcrumb = { name: string; url: string };
 type JsonLdNode = Record<string, unknown>;
@@ -18,13 +18,13 @@ type Props = {
   modifiedTime?: string | undefined;
   tags?: string[];
   breadcrumbs?: Breadcrumb[];
-  pageType?: 'profile' | 'collection' | 'itemList';
+  pageType?: 'profile' | 'collection' | 'itemList' | undefined;
   itemListItems?: Breadcrumb[];
 };
 
 const {
   title = site.defaultTitle,
-  description = site.defaultDescription,
+  description = site.summary,
   path = Astro.url.pathname,
   image = site.defaultOgImage,
   type = 'website',

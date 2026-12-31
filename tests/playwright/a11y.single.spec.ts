@@ -1,6 +1,6 @@
 import { AxeBuilder } from '@axe-core/playwright';
 import { expect, type Page, test, withoutTurnstile } from './helpers/test.ts';
-import { anyWriteup, imageHeavyWriteup } from './helpers/writeups.ts';
+import { ILLUSTRATED, WRITEUP } from './helpers/writeups.ts';
 
 const scan = (page: Page) => new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa']).analyze();
 
@@ -14,7 +14,7 @@ const summarize = (results: Awaited<ReturnType<typeof scan>>) =>
 // structural rules; this runs the full WCAG A/AA ruleset where contrast and landmarks
 // resolve. Engine-independent, so *.single.
 
-const pages = ['/', '/portfolio/', anyWriteup(), '/contact/', '/resume/'];
+const pages = ['/', '/portfolio/', WRITEUP.path, '/contact/', '/resume/'];
 
 // axe scans only the site's markup, not the Turnstile widget.
 test.beforeEach(({ page }) => withoutTurnstile(page));
@@ -25,32 +25,18 @@ for (const colorScheme of ['light', 'dark'] as const) {
 
     for (const path of pages) {
       test(`axe finds no WCAG A/AA violations on ${path}`, async ({ page }) => {
-        await page.goto(path, { waitUntil: 'load' });
+        await page.goto(path);
         expect(summarize(await scan(page))).toEqual([]);
       });
     }
 
+    // The dialog fades in and axe computes contrast through opacity, so a scan mid-fade
+    // fails; reduced motion opens it settled.
     test('axe finds no WCAG A/AA violations with the lightbox open', async ({ page }) => {
-      await page.goto(imageHeavyWriteup(), { waitUntil: 'load' });
-      await page
-        .getByRole('button', { name: /^Open image/ })
-        .first()
-        .click();
-      const dialog = page.getByRole('dialog', { name: 'Image viewer' });
-      await expect(dialog).toBeVisible();
-      // The dialog fades in; axe computes contrast through opacity, so a scan
-      // mid-fade fails color-contrast on the caption. Scan the settled state.
-      await expect.poll(() => dialog.evaluate((el) => getComputedStyle(el).opacity)).toBe('1');
-      // Only time-based animations finish; a scroll-driven one (a scroller's end fade) runs as long as its scroller.
-      await page.evaluate(() =>
-        Promise.all(
-          document
-            .getAnimations()
-            .filter((animation) => animation.timeline instanceof DocumentTimeline)
-            .map((animation) => animation.finished.catch(() => undefined)),
-        ),
-      );
-
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await page.goto(ILLUSTRATED.path);
+      await page.getByRole('button', { name: ILLUSTRATED.image }).click();
+      await expect(page.getByRole('dialog', { name: 'Image viewer' })).toBeVisible();
       expect(summarize(await scan(page))).toEqual([]);
     });
   });

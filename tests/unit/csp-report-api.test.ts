@@ -4,17 +4,14 @@ import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import { storeCspReports } from '../../src/lib/api/csp-report.ts';
 import { createD1Sqlite } from './helpers/d1-sqlite.ts';
-import { createD1Stub } from './helpers/d1-stub.ts';
 import { assertMediaTypes, postRequest } from './helpers/requests.ts';
 
 const reportRequest = (body: unknown, contentType = 'application/csp-report', headers: Record<string, string> = {}): Request =>
   postRequest('https://jseverino.com/api/csp-report', body, { 'Content-Type': contentType, ...headers });
 
-function call(request: Request, db: { prepare: unknown } = createD1Stub()) {
+function call(request: Request, db: { prepare: unknown } = createD1Sqlite()) {
   return storeCspReports(request, db as Parameters<typeof storeCspReports>[1]);
 }
-
-const inserts = (db: ReturnType<typeof createD1Stub>) => db.queries.filter((entry) => /INSERT INTO csp_reports/.test(entry.query));
 
 const legacyReport = {
   'csp-report': {
@@ -47,31 +44,31 @@ describe('request validation', () => {
   });
 
   test('counts multibyte reports by bytes before database work', async () => {
-    const db = createD1Stub();
+    const db = createD1Sqlite();
     const padded = { 'csp-report': { ...legacyReport['csp-report'], referrer: '€'.repeat(6_000) } };
     const response = await call(reportRequest(padded), db);
     assert.equal(response.status, 413);
-    assert.equal(db.queries.length, 0);
+    assert.equal(db.executed.length, 0);
   });
 });
 
 describe('noise filtering', () => {
   test('drops reports for documents that are not this site', async () => {
     const foreign = { 'csp-report': { ...legacyReport['csp-report'], 'document-uri': 'https://other.example/' } };
-    const db = createD1Stub();
+    const db = createD1Sqlite();
     const response = await call(reportRequest(foreign), db);
     assert.equal(response.status, 204);
-    assert.equal(db.queries.length, 0);
+    assert.equal(db.executed.length, 0);
   });
 
   test('drops browser-extension violations, by blocked URI or by source file', async () => {
     for (const scheme of ['chrome-extension', 'moz-extension', 'safari-extension', 'safari-web-extension', 'edge-extension']) {
       for (const field of ['blocked-uri', 'source-file']) {
         const extension = { 'csp-report': { ...legacyReport['csp-report'], [field]: `${scheme}://abcdef/inject.js` } };
-        const db = createD1Stub();
+        const db = createD1Sqlite();
         const response = await call(reportRequest(extension), db);
         assert.equal(response.status, 204, `${scheme} ${field}`);
-        assert.equal(db.queries.length, 0, `${scheme} ${field}`);
+        assert.equal(db.executed.length, 0, `${scheme} ${field}`);
       }
     }
   });
@@ -88,10 +85,10 @@ describe('noise filtering', () => {
         sourceFile: 'https://jseverino.com/',
       },
     };
-    const db = createD1Stub();
+    const db = createD1Sqlite();
     const response = await call(reportRequest(injected, 'application/reports+json'), db);
     assert.equal(response.status, 204);
-    assert.equal(db.queries.length, 0);
+    assert.equal(db.executed.length, 0);
   });
 
   test('drops Reporting API entries that are not csp-violations', async () => {
@@ -126,32 +123,9 @@ describe('persistence', () => {
     assert.equal(row?.line_number, 3);
   });
 
-  test('writes every report of a request in one batch', async () => {
-    const db = createD1Stub();
-    let batches = 0;
-    let batched = 0;
-    const batch = db.batch.bind(db);
-    db.batch = async (statements) => {
-      batches += 1;
-      batched += statements.length;
-      return batch(statements);
-    };
-    await call(reportRequest([legacyReport, legacyReport]), db);
-    assert.equal(batches, 1);
-    assert.equal(db.queries.length, batched, 'no statement runs outside the batch, so the per-IP cap reads inside the INSERT');
-    assert.equal(inserts(db).length, 2);
-  });
-
-  test('caps a report batch at ten inserts', async () => {
-    const batch = Array.from({ length: 12 }, () => legacyReport);
-    const db = createD1Stub();
-    const response = await call(reportRequest(batch), db);
-    assert.equal(response.status, 204);
-    assert.equal(inserts(db).length, 10);
-  });
-
   test('returns 500 when the D1 insert fails', async () => {
-    const db = createD1Stub({ failRun: true });
+    const db = createD1Sqlite();
+    await db.prepare('DROP TABLE csp_reports').run();
     const response = await call(reportRequest(legacyReport), db);
     assert.equal(response.status, 500);
   });
@@ -160,6 +134,22 @@ describe('persistence', () => {
 describe('write bounds', () => {
   const distinct = (line: number) => ({ 'csp-report': { ...legacyReport['csp-report'], 'line-number': line } });
   const fromIp = (body: unknown, ip = '203.0.113.7') => reportRequest(body, 'application/csp-report', { 'CF-Connecting-IP': ip });
+
+  test('writes every report of a request in one batch', async (t) => {
+    const db = createD1Sqlite();
+    const { mock: batch } = t.mock.method(db, 'batch');
+    await call(fromIp([distinct(1), distinct(2)]), db);
+    assert.equal(batch.callCount(), 1);
+    assert.equal(db.executed.length, batch.calls[0]?.arguments[0].length, 'no statement runs outside the batch, so the per-IP cap reads inside the INSERT');
+    assert.equal(db.count('csp_reports'), 2);
+  });
+
+  test('stores at most ten reports of one request', async () => {
+    const db = createD1Sqlite();
+    const reports = Array.from({ length: 12 }, (_, line) => distinct(line));
+    assert.equal((await call(fromIp(reports), db)).status, 204);
+    assert.equal(db.count('csp_reports'), 10);
+  });
 
   test('stores a report identical to one from the last hour only once', async () => {
     const db = createD1Sqlite();
@@ -192,11 +182,8 @@ describe('write bounds', () => {
     await seed('-59 days');
     assert.equal(db.count('csp_reports'), 2);
     assert.equal((await call(fromIp(distinct(1)), db)).status, 204);
-    const kept = async (age: string) =>
-      (await db.prepare('SELECT COUNT(*) AS n FROM csp_reports WHERE blocked_uri = ?1').bind(`https://seed.example/${age}`).first<{ n: number }>())?.n;
-    assert.equal(await kept('-61 days'), 0, 'the 61-day-old report is purged');
-    assert.equal(await kept('-59 days'), 1, 'the 59-day-old report is kept');
-    assert.equal(db.count('csp_reports'), 2);
+    const kept = db.rows('csp_reports').map((row) => row.blocked_uri);
+    assert.deepEqual(kept, ['https://seed.example/-59 days', legacyReport['csp-report']['blocked-uri']], 'only the 61-day-old report is purged');
   });
 
   test('stores the normalized fields and caller metadata', async () => {

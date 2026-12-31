@@ -46,11 +46,6 @@ interface D1Result {
   meta: Row;
 }
 
-const bounded = (value: number | undefined, fallback: number, max = 100): number => {
-  const n = Number.isFinite(value) ? Math.trunc(value as number) : fallback;
-  return Math.max(1, Math.min(n, max));
-};
-
 // Cloudflare's D1 HTTP API: the database is found by name, and every value travels in `params`.
 // https://developers.cloudflare.com/api/resources/d1/subresources/database/methods/query/
 async function queryD1(config: SiteOpsConfig, sql: string, params: (string | number)[] = []): Promise<D1Result> {
@@ -87,83 +82,25 @@ function audit(config: SiteOpsConfig, action: string, detail: string): void {
   }
 }
 
-export const redactEmail = (email: string): string => {
-  const value = email.trim();
-  const at = value.indexOf('@');
-  if (at === -1) return value ? '***' : '';
-  return `${value.slice(0, 1)}***@${value.slice(at + 1)}`;
-};
-
-export const abbreviateName = (name: string): string => {
-  const parts = name.split(/\s+/).filter(Boolean);
-  if (parts.length <= 1) return parts[0] ?? '';
-  return `${parts[0]} ${(parts.at(-1) ?? '').slice(0, 1)}.`;
-};
-
-export const messagePreview = (text: string, limit = 80): string => {
-  const collapsed = text.split(/\s+/).filter(Boolean).join(' ');
-  return collapsed.length <= limit ? collapsed : `${collapsed.slice(0, limit).trimEnd()}…`;
-};
-
-const redactContact = (row: Row): Row => {
-  const message = String(row.message ?? '');
-  return {
-    id: row.id,
-    created_at: row.created_at,
-    name: abbreviateName(String(row.name ?? '')),
-    email: redactEmail(String(row.email ?? '')),
-    message_preview: messagePreview(message),
-    message_chars: message.length,
-    status: row.status,
-    browser: row.browser,
-    device: row.device,
-    country: row.country,
-    source_url: row.source_url,
-  };
-};
-
 export interface PiiRows extends D1Result {
   piiReleased: boolean;
   advisory?: string;
 }
 
-// Recent contact submissions. Redacted by default (abbreviated name, masked
-// email, message preview); includePii releases full rows and is audited.
-export async function contactSubmissions(
-  config: SiteOpsConfig,
-  { limit, includePii = false }: { limit?: number | undefined; includePii?: boolean } = {},
-): Promise<PiiRows> {
-  const n = bounded(limit, 10);
-  const result = await queryD1(
-    config,
-    'SELECT id, created_at, name, email, message, status, browser, device, country, source_url, ip_address, user_agent, admin_notes ' +
-      'FROM contact_submissions ORDER BY created_at DESC LIMIT ?;',
-    [n],
-  );
-  if (includePii) {
-    audit(config, 'contact_pii_access', `rows=${result.results.length}`);
-    return { ...result, piiReleased: true };
-  }
-  return {
-    ...result,
-    results: result.results.map(redactContact),
-    piiReleased: false,
-    advisory: 'Contact PII redacted (name abbreviated, email masked, message previewed). --pii releases full rows and is audited.',
-  };
-}
-
-// Recent CSP reports; client identifiers only with includePii (audited).
+// Recent CSP reports, 100 at most; client identifiers only with includePii (audited).
 export async function cspReports(
   config: SiteOpsConfig,
-  { limit, directive, includePii = false }: { limit?: number | undefined; directive?: string | undefined; includePii?: boolean } = {},
+  { limit = 20, directive, includePii = false }: { limit?: number | undefined; directive?: string | undefined; includePii?: boolean } = {},
 ): Promise<PiiRows> {
-  const n = bounded(limit, 20);
   const filter = directive?.trim().slice(0, 128);
   const where = filter ? 'WHERE effective_directive = ? ' : '';
   const columns =
     'id, created_at, effective_directive, blocked_uri, document_uri, source_file, status_code' +
     (includePii ? ', ip_address, user_agent, country, raw_report' : '');
-  const result = await queryD1(config, `SELECT ${columns} FROM csp_reports ${where}ORDER BY created_at DESC LIMIT ?;`, [...(filter ? [filter] : []), n]);
+  const result = await queryD1(config, `SELECT ${columns} FROM csp_reports ${where}ORDER BY created_at DESC LIMIT ?;`, [
+    ...(filter ? [filter] : []),
+    Math.min(limit, 100),
+  ]);
   if (includePii) {
     audit(config, 'csp_pii_access', `rows=${result.results.length}`);
     return { ...result, piiReleased: true };

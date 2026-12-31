@@ -45,7 +45,7 @@ test.describe('portfolio software tab', () => {
     });
     await page.goto('/portfolio/#software');
     await page.clock.install();
-    const button = page.getByRole('button', { name: /^Copy command/ }).first();
+    const button = page.getByRole('button', { name: 'Copy command: npm i sitedrift' });
     await button.click();
     await expect(button).toHaveText('Copied');
     await page.clock.runFor(1000);
@@ -72,15 +72,6 @@ test.describe('portfolio software tab', () => {
     await expect(panel(page, 'Writeups')).toBeVisible();
     await expect(panel(page, 'Software')).toBeHidden();
     await expect(page.getByRole('tab', { name: 'Writeups' })).toHaveAttribute('aria-selected', 'true');
-  });
-
-  test('clicking Software shows its panel in place of Writeups', async ({ page }) => {
-    await page.goto('/portfolio/');
-    await page.getByRole('tab', { name: 'Software' }).click();
-
-    await expect(panel(page, 'Software')).toBeVisible();
-    await expect(panel(page, 'Writeups')).toBeHidden();
-    await expect(page.getByRole('tab', { name: 'Software' })).toHaveAttribute('aria-selected', 'true');
   });
 
   test('deep-links to the Software tab via #software', async ({ page }) => {
@@ -111,16 +102,9 @@ test.describe('portfolio software tab', () => {
     await expect(more.getByRole('listitem')).not.toHaveCount(0);
   });
 
-  test('software writeup cross-links resolve to a writeup page', async ({ page }) => {
+  // built:links holds that each one resolves.
+  test('a software card links to its writeup', async ({ page }) => {
     await page.goto('/portfolio/#software');
-    const link = panel(page, 'Software')
-      .getByRole('link', { name: /writeup/i })
-      .first();
-    await expect(link).toBeVisible();
-
-    const href = await link.getAttribute('href');
-    expect(href).toMatch(/^\/portfolio\/[a-z0-9-]+\/$/);
-    const response = await page.request.get(href ?? '');
-    expect(response.status()).toBe(200);
+    await expect(panel(page, 'Software').getByRole('link', { name: 'Read the writeup' })).not.toHaveCount(0);
   });
 });

@@ -1,8 +1,8 @@
 # Development
 
 How the repository is built, checked, and shipped. Every script is in
-[Commands](./Commands.md); the test suites are toured in
-[`tests/README.md`](../tests/README.md).
+[Commands](./Commands.md); the test layers
+and their rules are in [`tests/README.md`](../tests/README.md).
 
 ## Setup
 
@@ -13,7 +13,7 @@ The npm packages come from mise's `[deps.npm]` provider. Before any `mise run` o
 - `package.json` or `package-lock.json` changed since the last install.
 - `node_modules` is missing.
 
-So a fresh checkout, or a pull that moves the lockfile, installs on the first task it runs. `mise deps install npm` runs it on its own. CI installs packages per job in its setup action instead.
+So a fresh checkout, or a pull that moves the lockfile, installs on the first task it runs. `mise deps install npm` runs it on its own. `--no-deps` skips it for one run. CI installs packages per job in its setup action instead.
 
 Machine paths for the content sync go in the `[env]` of a gitignored `mise.local.toml` ([Vault Workflow](./Vault-Workflow.md#local-workflow)). So do the dev server's settings, which `astro.config.ts` reads from the environment mise exports:
 
@@ -64,7 +64,8 @@ Everything is TypeScript, run directly by Node 26, which strips the types: no
 build step and no loader. Syntax Node cannot strip (enums, namespaces, parameter
 properties) is out, so `erasableSyntaxOnly` is on and every relative import
 names its `.ts` file. `mise run checks:types` is the one strict
-check over the repo; `astro check` covers the `.astro` files. Shared logic lives
+check over the repo, `.astro` files included: `tsc` reads them through
+`@astrojs/ts-content-mapper`. Shared logic lives
 once, in `bin/lib/`, `src/lib/`, or a test helper, and the
 gate fails on duplicated code.
 
@@ -80,7 +81,7 @@ Biome also enforces these:
 - A test asserts the expected value: an inequality against an empty list or an object made in the call passes for any result, and the plugin `tests/vacuous-assertions.grit` refuses it under `tests/`.
 - No function passes Biome's default cognitive-complexity bound (`noExcessiveCognitiveComplexity`, 15), `.astro` frontmatter and scripts included.
 
-`mise run checks:lint` fails on any difference or any finding at warning or above, and `mise run fix:lint` applies the fixes Biome can make.
+`mise run checks:lint` fails on any difference or any finding at warning or above, in every file or only in the paths named after it, and `mise run fix:lint` applies the fixes Biome can make.
 
 Vale, pinned in `mise.toml`, holds the engineering docs to the repository's wording rules: no em dash, no praise or filler word, no "not X, but Y" contrast, no narration of how the code came to be, sentence-case headings, and no gate named other than by its task. `tests/vale/vale.ini` and the rules beside it in `tests/vale/styles/Site/` say what each refuses, and `mise run checks:prose` runs them.
 
@@ -135,19 +136,9 @@ flowchart TB
 ## Test policy
 
 New functionality ships with automated coverage in the same change, and a fix
-for a reproducible defect ships with a regression test, at the layer that
-matches what changed:
-
-| Change | Layer |
-| :--- | :--- |
-| Pure library logic | [`tests/unit/`](../tests/unit/) |
-| An invariant about the source tree | [`tests/audits/`](../tests/audits/) |
-| Rendered or interactive behavior | [`tests/playwright/`](../tests/playwright/) |
-| Headers, CSP, or the API routes as the Workers runtime serves them | [`tests/edge/`](../tests/edge/) |
-
-A new audit is a hidden task in its job's file under `mise-tasks/`;
-[`tests/ARCHITECTURE.md`](../tests/ARCHITECTURE.md#adding-a-new-audit) has the
-steps.
+for a reproducible defect ships with a regression test, at
+[the layer](../tests/README.md#the-layers) that matches what changed. A rule
+over every file or over the build is [an audit](../tests/README.md#adding-an-audit).
 
 ## Continuous integration
 

@@ -94,8 +94,6 @@ there is no email injection and no mail credential to leak.
 message, IP address, user-agent, parsed browser and device, Cloudflare
 country code, and the page the form was submitted from. The non-message
 fields support abuse review. Records live only in the private D1 database.
-`site contact --pii` prints full records and is recorded in a best-effort
-local audit log.
 Nothing deletes them automatically; they are kept until the site owner
 removes them. To request a copy or deletion, send a follow-up through the
 contact form and start the message with "Data request".
@@ -147,16 +145,26 @@ Preview URLs carry `X-Robots-Tag: noindex` ([Preview access](./Cloudflare.md#pre
 ### Preview review route
 
 [`src/integrations/sitedrift-route.ts`](../src/integrations/sitedrift-route.ts)
-runs the preview proxy from the locked `sitedrift` development dependency.
-It is constrained to `/__sitedrift/*`, accepts only `GET` and `HEAD`, and fixes
-the LIVE destination to `https://jseverino.com`. It shares no bindings
-with the contact form, exposes no D1, and cannot forward contact-form writes.
+runs the read-only preview proxy of the locked `sitedrift` development
+dependency in the site's Worker
+([Deployment Preview Review](./Deployment-Preview-Review.md)):
 
-The review shell and proxy configuration are generated only for non-`main`
-branches. Without them the route fails closed with `404`. It forwards
-only content-negotiation headers to LIVE, never cookies or authorization.
-Hosted notes stay in browser `localStorage`. See
-[Deployment Preview Review](./Deployment-Preview-Review.md).
+- It owns only `/__sitedrift/*`, accepts only `GET` and `HEAD`, and fixes the
+  LIVE destination to `https://jseverino.com` at build time.
+- It answers `404` on the production hosts and on any build without sitedrift's
+  generated configuration, which only a branch preview has. The
+  `sitedrift-production` WAF rule also blocks the path at the edge.
+- It forwards only content-negotiation headers to LIVE (`accept`,
+  `accept-language`, conditional and range headers, `user-agent`), never
+  cookies, `authorization` or Access headers, and drops LIVE's `set-cookie`.
+- Of the Worker's bindings it receives the assets alone, never D1 or the
+  Turnstile secret, and it cannot forward a contact-form write.
+- Its responses carry the site's security headers, and a LIVE page is served
+  under the one CSP written at request time: a nonce for the bridge script
+  sitedrift injects, plus a hash for each inline script and style of the
+  fetched page.
+- Review notes stay in the browser's `localStorage`, out of reach of the
+  sitedrift MCP. The review frames run trusted first-party preview code.
 
 ### Content security policy
 
@@ -212,12 +220,6 @@ take Astro's static headers, so the option delivers the policy in a `<meta>`
 element, which browsers ignore for `frame-ancestors`, `report-to`, and
 `report-uri`. `build-csp` does the same hashing and writes response headers,
 where all of those directives apply.
-
-The one request-time CSP is the preview review proxy
-([`src/integrations/sitedrift-route.ts`](../src/integrations/sitedrift-route.ts)).
-It serves markup fetched while the request runs, so it generates a nonce for
-the bridge script sitedrift injects and adds a hash for each inline script and
-style in the fetched page. It is not served on production (`404` there).
 
 The policy builder and the inline scan are pinned by unit tests
 ([`tests/unit/csp.test.ts`](../tests/unit/csp.test.ts)), as is the
@@ -347,104 +349,55 @@ Rescan after any change to `bin/build-csp.ts` or `public/_headers` to confirm
 Observatory has not regressed. The Pentest-Tools findings reappear on every
 rescan.
 
-The same checks run against the live deployed site with `mise run deploy:verify`
-(`--origin <url>` for one deployment), which holds every sitemap route to the
-predicates in [`src/lib/edge-expectations.ts`](../src/lib/edge-expectations.ts)
-and exits non-zero on any finding. This is the canonical post-deploy
-verification step in
-[`docs/Release-Checklist.md`](./Release-Checklist.md#5-cloudflare-deploy-verification).
-
-The HAR audit goes deeper: capture HAR files for `/`, `/contact/` (which
-loads Turnstile), and one writeup, then confirm every request returned 2xx and
-no entry POSTed to `/api/csp-report`. It shows the headers do not break a real
-browser session under third-party load (Cloudflare beacon, Turnstile challenge
-flow, Cloudflare-injected speculation rules). A zero-violation run across all three
-surfaces gates regressions in any enforced directive and surfaces Trusted
-Types regressions on `/contact/`. Full procedure in
-[`docs/Release-Checklist.md`](./Release-Checklist.md#5-cloudflare-deploy-verification).
+`mise run deploy:verify` holds the live site to the predicates in
+[`src/lib/edge-expectations.ts`](../src/lib/edge-expectations.ts)
+([post-deploy verification](../tests/README.md#post-deploy-verification)). The
+HAR audit goes deeper: it shows that the headers do not break a real browser
+session under third-party load
+([procedure](./Release-Checklist.md#5-cloudflare-deploy-verification)).
 
 ## Supply chain and CI
 
 The build toolchain is a supply-chain surface even though only prebuilt output
-ships to visitors:
+ships to visitors. [Development](./Development.md#continuous-integration) lists
+the workflows; these are the controls they hold:
 
-- **Renovate** moves every pin after a release-age hold and opens a fix for
-  a reported advisory at once ([Dependencies](./Dependencies.md)).
-- **CodeQL** default setup scans the JavaScript/TypeScript and the workflows
-  on every push and PR to `main` and on a weekly schedule, and the `main`
-  ruleset holds a merge on a high-severity alert
-  ([`.github/repo.json`](../.github/repo.json)). Findings are fixed at the
-  source, and `mise run deploy:verify` fails while one is open.
-- **Dependency review** runs on every PR and fails on a high-severity
-  advisory ([`.github/workflows/dependency-review.yml`](../.github/workflows/dependency-review.yml)).
-- **Build CI** installs the npm packages from the lockfile (`npm ci`, run by
-  mise's `[deps.npm]` provider), then runs the `checks:*` and `built:*` gates on every
-  push and PR ([`.github/workflows/ci.yml`](../.github/workflows/ci.yml)).
-  Each release carries the attested SBOM.
-- **Install scripts** of dependencies never run: `package.json`'s
-  `allowScripts` denies each one, and `.npmrc`'s `strict-allow-scripts` fails
-  an install that meets one it names neither way. The `preview` and `deploy`
+- **Pinned inputs.** Every action is pinned to a commit SHA, every runner to a
+  versioned label, and every tool and package to a checksum in `mise.lock` or
+  `package-lock.json`. Tools and packages install fresh on every run; the one
+  cache is Astro's encoded images. Renovate moves each pin after a release-age
+  hold and opens a fix for a reported advisory at once
+  ([Dependencies](./Dependencies.md)).
+- **No install scripts.** `package.json`'s `allowScripts` denies each
+  dependency's install script, and `.npmrc`'s `strict-allow-scripts` fails an
+  install that meets one it names neither way. The `preview` and `deploy`
   workflows, which hold the Cloudflare token, also set `npm_config_ignore_scripts`.
-- **Preview wrap** is unit-tested in `mise run checks:unit`
-  ([`tests/unit/wrap-preview.test.ts`](../tests/unit/wrap-preview.test.ts)):
-  a feature branch receives the review wrapper with the CSP filled again,
-  `main`'s build is left as the adapter wrote it, and a deploy config the
-  adapter would not write is refused.
-- **Workflow lint** runs jactionlint's correctness profile (actionlint's
-  checks, with shellcheck on every `run:` script) and its `missing-timeout`
-  and `mutable-runner-label` rules, which hold the timeouts and runner labels
-  above, in `mise run fast` (`checks:actionlint`,
-  [`.github/jactionlint.yaml`](../.github/jactionlint.yaml)).
-- **Workflow audit** runs zizmor over every workflow and action in
-  `mise run fast` (`checks:workflows`): actions pinned to commit SHAs,
-  permissions, template injection, credential persistence, and dangerous
-  triggers. Each accepted finding carries a `# zizmor: ignore[<audit>]`
-  comment and its reason on the line it is found.
-- **Link checks** run lychee against repository documentation and public
-  Markdown content separately, with reports in the job summary
-  ([`.github/workflows/link-check.yml`](../.github/workflows/link-check.yml)).
-- **Lighthouse** checks selected live URLs on a weekly/manual schedule with the
-  lockfile's Lighthouse (`bin/lighthouse-check.ts`) and uploads HTML/JSON reports for review ([`.github/workflows/lighthouse.yml`](../.github/workflows/lighthouse.yml)).
-- **OpenSSF Scorecard** runs weekly and on demand, publishes its score to the
-  OpenSSF API (the README's badge), and uploads SARIF to code scanning
-  ([`.github/workflows/scorecard.yml`](../.github/workflows/scorecard.yml)).
-  The API takes only a result it can verify, so that workflow holds no
-  workflow-level env or write permission and runs only Scorecard's approved
-  actions, and a rejected result fails the run.
-  The checks below maximum follow from a one-person repo (Branch-Protection,
-  Code-Review, Fuzzing, CII-Best-Practices, Contributors), from the
-  all-rights-reserved license, and from Vulnerabilities, which counts every
-  OSV advisory in the lockfile, including the ones whose alerts are dismissed
-  as accepted. A finding that does not apply to a solo personal repo is
-  dismissed with its reason.
-- **Least-privilege workflows.** Every workflow declares a top-level
-  `permissions: contents: read`, and a wider scope is granted only to the job
-  that writes with it: a `deploy` check-run, an attestation, the `dist`
-  commit, a release, a pull request comment, or the Scorecard SARIF upload and
-  published result. Checkouts set `persist-credentials: false`, and
-  pull-request workflows cancel a superseded run. The `preview` and `deploy`
-  workflows hold the Cloudflare token (in the `production` environment) and
-  the Access service token, so they run only the default branch's code and
-  never check out a pull request. A pull request's build does reach `cf`, so
-  `bin/wrap-preview.ts` first reads it with Cloudflare's own Build Output
-  reader, which refuses a field it does not know, a symlink and a malformed
-  tree, and refuses another or a second Worker and a Container, whose upload
-  runs Docker on the runner.
-- **Pinned and bounded jobs.** Every action is pinned to a commit SHA, with the
-  release tag it was taken from beside it, and every runner to a versioned
-  label (`ubuntu-26.04`, `macos-26` for the visual baselines). Every job sets
-  `timeout-minutes` and every step a name. The mise toolchain and the npm
-  install live in one composite action,
-  [`.github/actions/setup`](../.github/actions/setup/action.yml): tools and
-  packages install fresh on every run, checked against `mise.lock`'s checksums
-  and `package-lock.json`'s integrity hashes. The one cache is Astro's encoded
-  images.
-- **Attested releases.** Every production deploy packages the exact
-  static assets it shipped with an SBOM and attests both through Sigstore. A
-  signed version tag runs `release.yml`, which publishes those files for the
-  tagged commit without rebuilding
-  ([`.github/workflows/release.yml`](../.github/workflows/release.yml)); `gh
-  attestation verify` checks a release against this repository's workflow.
+- **Review before merge.** Dependency review fails a pull request on a
+  high-severity advisory. CodeQL scans the TypeScript and the workflows, the
+  `main` ruleset holds a merge on a high-severity alert, and
+  `mise run deploy:verify` fails while any alert is open. Findings are fixed at
+  the source.
+- **Audited workflows.** zizmor (`checks:workflows`) and arbitre
+  (`checks:actionlint`) read every workflow and action in `mise run fast`. An
+  accepted finding carries its reason on the line it is found.
+- **Least privilege.** Every workflow declares a top-level
+  `permissions: contents: read`, a wider scope goes only to the job that writes
+  with it, and checkouts set `persist-credentials: false`. The `preview` and
+  `deploy` workflows hold the Cloudflare and Access tokens, so they run only the
+  default branch's code and never check out a pull request. A pull request's
+  build does reach `cf` beside the token, so the wrap first refuses a Build
+  Output it cannot vouch for
+  ([Repository integration](./Deployment-Preview-Review.md#repository-integration)).
+- **Attested releases.** Every production deploy packages the exact static
+  assets it shipped with a CycloneDX SBOM and attests both through Sigstore. A
+  signed version tag publishes those files without rebuilding, and
+  `gh attestation verify` checks them against this repository's workflow.
+- **OpenSSF Scorecard.** The checks below maximum follow from a one-person repo
+  (Branch-Protection, Code-Review, Fuzzing, CII-Best-Practices, Contributors),
+  from the all-rights-reserved license, and from Vulnerabilities, which counts
+  every OSV advisory in the lockfile, including the ones whose alerts are
+  dismissed as accepted. A finding that does not apply to a solo personal repo
+  is dismissed with its reason.
 
 ## Content and rendering
 
@@ -485,13 +438,9 @@ The committed `security.txt` is OpenPGP clear-signed by
 `security@jseverino.com`. The fields stay readable, and the signature lets
 clients verify the file is unchanged.
 
-Signing and verification are scripted:
-[`mise run sign:security`](../bin/sign-security.ts) strips the existing
-signature, re-signs the body with `security@jseverino.com`, and writes it
-back.
-[`mise run checks:security-txt`](../tests/audits/check-security-txt.ts) verifies the signature,
-confirms all RFC 9116 required fields are present, fails if `Expires` is
-within 60 days, and confirms the `Encryption` URL resolves to a local WKD
-file. It is one of the static gates, so an unsigned or expired
-`security.txt` fails before the build. The full set of gates is in
-[`tests/README.md`](../tests/README.md).
+[`mise run sign:security`](../bin/sign-security.ts) signs it.
+[`mise run checks:security-txt`](../tests/audits/check-security-txt.ts), one of
+the static gates, verifies the signature, confirms every field RFC 9116
+requires, fails if `Expires` is within 60 days, and confirms the `Encryption`
+URL resolves to a local WKD file, so an unsigned or expired
+`security.txt` fails before the build.

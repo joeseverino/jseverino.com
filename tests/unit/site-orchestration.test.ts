@@ -5,18 +5,18 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { after, before, beforeEach, describe, test } from 'node:test';
+import { before, beforeEach, describe, mock, test } from 'node:test';
 import { git } from '../../bin/lib/git.ts';
 import { createOutput, SiteError } from '../../bin/site/cli.ts';
 import { land } from '../../bin/site/land.ts';
 import { publish } from '../../bin/site/publish.ts';
 import { DEPLOY_CHECK, SITE_REPOSITORY } from '../../src/lib/site-config.ts';
 import { tempDir, write } from './helpers/fs.ts';
+import './helpers/hermetic-git.ts';
 
 const out = createOutput({ quiet: true });
 const NOW = Temporal.PlainDateTime.from('2026-10-02T14:05');
 const BRANCH = 'content/2026-10-02-1405';
-const saved: Record<string, string | undefined> = {};
 let tmp = '';
 
 const GH_STUB = `#!/usr/bin/env node
@@ -43,7 +43,9 @@ process.exit(1);
 `;
 
 const STUB_TOKEN = 'stub-token';
-const realFetch = globalThis.fetch;
+
+// The clock moves only here, one step per poll, so a deadline is a number of polls on any machine.
+const POLL_MS = 1000;
 
 // GitHub's REST API as the scenario describes it, logged as `api <path>` beside the gh calls.
 const githubApi: typeof fetch = async (input, init) => {
@@ -53,16 +55,16 @@ const githubApi: typeof fetch = async (input, init) => {
   fs.appendFileSync(path.join(tmp, 'gh.log'), `api ${url.pathname.slice(1)}\n`);
   const file = path.join(tmp, 'scenario.json');
   const state = JSON.parse(fs.readFileSync(file, 'utf8'));
-  const json = (body: unknown) => new Response(JSON.stringify(body));
-  if (url.pathname.includes('/rules/branches/')) return json(state.rules ?? []);
+  if (url.pathname.includes('/commits/')) mock.timers.tick(POLL_MS);
+  if (url.pathname.includes('/rules/branches/')) return Response.json(state.rules ?? []);
   if (url.pathname.includes('/commits/head/')) {
     // One entry per poll; the last repeats.
     const polls = state.headPolls ?? [[]];
     const runs = polls.length > 1 ? polls.shift() : polls[0];
     fs.writeFileSync(file, JSON.stringify(state));
-    return json({ check_runs: runs });
+    return Response.json({ check_runs: runs });
   }
-  return json({ check_runs: state.checkRuns ?? [] });
+  return Response.json({ check_runs: state.checkRuns ?? [] });
 };
 
 const ghCalls = () => fs.readFileSync(path.join(tmp, 'gh.log'), 'utf8').split('\n').filter(Boolean);
@@ -128,38 +130,19 @@ const gate = async () => {};
 
 before(() => {
   tmp = tempDir('site-orchestration-');
-  const gitconfig = path.join(tmp, 'gitconfig');
-  write(
-    gitconfig,
-    '[user]\n\tname = Test\n\temail = test@example.com\n[commit]\n\tgpgsign = false\n[tag]\n\tgpgsign = false\n[init]\n\tdefaultBranch = main\n',
-  );
   write(path.join(tmp, 'bin/gh'), GH_STUB);
   fs.chmodSync(path.join(tmp, 'bin/gh'), 0o755);
   fs.mkdirSync(path.join(tmp, 'vault/05 Writeups'), { recursive: true });
   fs.mkdirSync(path.join(tmp, 'vault/06 Pages'), { recursive: true });
-  const env = {
-    GIT_CONFIG_GLOBAL: gitconfig,
-    GIT_CONFIG_NOSYSTEM: '1',
+  Object.assign(process.env, {
     PATH: `${path.join(tmp, 'bin')}${path.delimiter}${process.env.PATH}`,
     VAULT_DIR: path.join(tmp, 'vault'),
     GH_STUB_LOG: path.join(tmp, 'gh.log'),
     GH_STUB_SCENARIO: path.join(tmp, 'scenario.json'),
     GITHUB_TOKEN: STUB_TOKEN,
-  };
-  for (const [key, value] of Object.entries(env)) {
-    saved[key] = process.env[key];
-    process.env[key] = value;
-  }
-  globalThis.fetch = githubApi;
-});
-
-after(() => {
-  globalThis.fetch = realFetch;
-  for (const [key, value] of Object.entries(saved)) {
-    if (value === undefined) delete process.env[key];
-    else process.env[key] = value;
-  }
-  fs.rmSync(tmp, { recursive: true, force: true });
+  });
+  mock.method(globalThis, 'fetch', githubApi);
+  mock.timers.enable({ apis: ['Date'] });
 });
 
 beforeEach(() => {
@@ -275,7 +258,7 @@ describe('site publish', () => {
           return { written: [], removed: [] };
         },
       }),
-      (error: Error & { code: number }) => error.code === 3 && /preflight failed: clean/.test(error.message),
+      { code: 3, message: /preflight failed: clean/ },
     );
     assert.equal(synced, false);
   });
@@ -287,6 +270,12 @@ const rules = (...contexts: string[]) => [
 ];
 const run = (name: string, status: string, conclusion: string | null = null) => ({ name, status, conclusion, details_url: 'https://ci.example' });
 const OPEN_PR = { number: 7, url: 'u', title: 't', state: 'OPEN', baseRefName: 'main', headRefName: BRANCH, headRefOid: 'head', isDraft: false };
+// A land whose deadline is the second poll ends there with exit code 4, naming what it waited for.
+const timesOut = (root: string, what: string) =>
+  assert.rejects(land({ root, pr: '7', out, intervalMs: 1, timeoutMs: 2 * POLL_MS }), {
+    code: 4,
+    message: new RegExp(`timed out waiting for ${RegExp.escape(what)}`),
+  });
 const headPolls = () => ghCalls().filter((call) => call.includes('/commits/head/')).length;
 
 describe('site land', () => {
@@ -342,18 +331,15 @@ describe('site land', () => {
   test('a fresh PR with no checks reported yet waits; it never merges on an empty report', async () => {
     const { checkout } = fixture();
     scenario({ pr: OPEN_PR, rules: rules('build'), headPolls: [[]] });
-    await assert.rejects(
-      land({ root: checkout, pr: '7', out, intervalMs: 1, timeoutMs: 500 }),
-      (error: Error & { code: number }) => error.code === 4 && /timed out waiting for the required checks/.test(error.message),
-    );
-    assert.ok(headPolls() > 1);
+    await timesOut(checkout, 'the required checks');
+    assert.equal(headPolls(), 2);
     assert.ok(!ghCalls().some((call) => call.startsWith('pr merge')));
   });
 
   test('a required context that never reports blocks the merge, even with the others green', async () => {
     const { checkout } = fixture();
     scenario({ pr: OPEN_PR, rules: rules('build', 'edge'), headPolls: [[run('build', 'completed', 'success')]] });
-    await assert.rejects(land({ root: checkout, pr: '7', out, intervalMs: 1, timeoutMs: 40 }), /timed out waiting for the required checks/);
+    await timesOut(checkout, 'the required checks');
     assert.ok(!ghCalls().some((call) => call.startsWith('pr merge')));
   });
 
@@ -380,9 +366,6 @@ describe('site land', () => {
       pr: { ...OPEN_PR, state: 'MERGED', mergeCommit: { oid: mergeSha } },
       checkRuns: [{ name: DEPLOY_CHECK, status: 'in_progress' }],
     });
-    await assert.rejects(
-      land({ root: checkout, pr: '7', out, intervalMs: 5, timeoutMs: 50 }),
-      (error: Error & { code: number }) => error.code === 4 && error.message.includes(`timed out waiting for the ${DEPLOY_CHECK} check`),
-    );
+    await timesOut(checkout, `the ${DEPLOY_CHECK} check`);
   });
 });

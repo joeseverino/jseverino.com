@@ -39,10 +39,8 @@ Every non-interactive command:
   result carries `background: true` with the server's `url` and `pid`.
 - with `--json`, sets `SITE_JSON=1` for every process the command starts.
   Under it, [`bin/build-static.ts`](../bin/build-static.ts) runs
-  `astro build --json` and the astro-check audit runs `astro check --json`,
-  so Astro logs one `{message,label,level}` JSON line per event.
-  `@astrojs/check` still prints its diagnostics and the `Result (N files)`
-  summary as text. Without `--json`, output is unchanged.
+  `astro build --json`, so Astro logs one `{message,label,level}` JSON line
+  per event. Without `--json`, output is unchanged.
 - with `--help --json` (or `site help [<command>] --json`), prints the usage
   as one `SiteHelp` document: usage, options, positional bounds, exit codes,
   and for `site help` every command with an `interactive` flag;
@@ -59,7 +57,8 @@ Every document carries `protocolVersion`, which is `1`.
 `https://jseverino.com/schemas/site-protocol-v1.json`, is the JSON Schema (2020-12)
 for the envelope and for the `site apply-plan` input. Each command's own fields
 are its type in [`bin/site/types.ts`](../bin/site/types.ts). A command may add
-fields within a version; removing or retyping one is `protocolVersion` 2. The
+fields within a version, and a command may be added or removed; removing or
+retyping a field is `protocolVersion` 2. The
 unit tests run real commands and validate their output against the schema.
 
 The content model a client edits against is
@@ -107,7 +106,7 @@ Write, run `site validate <slug> --draft`, set `published: true`,
 | mise tasks | gates, the build, and tools | `mise run check`, `mise run sync:content` |
 | `site` | the workflow across vault, repo, PR, and live site | `site publish`, `site land` |
 | [`bin/site/writeup-store/`](../bin/site/writeup-store/) | the writeup store: reads and transactional writes to `05 Writeups/` | `listWriteups`, `applyPlan` |
-| [`bin/site/site-ops.ts`](../bin/site/site-ops.ts) | fixed live-site operations: D1 reads (HTTP API, bound parameters) | `contactSubmissions`, `cspReports` |
+| [`bin/site/site-ops.ts`](../bin/site/site-ops.ts) | fixed live-site operations: D1 reads (HTTP API, bound parameters) | `cspReports`, `cspCounts` |
 
 Every write to writeup frontmatter (featured order, publish flags, field edits
 in `site manage`, `site set`, `site featured`) goes through the writeup store:
@@ -195,12 +194,12 @@ These environment variables apply:
 - `SITE_CONTENT_ROOT` points the build or dev server at another content tree. `site dev --drafts` sets it to `.cache/drafts` for the dev server only. The build refuses anything outside `tests/fixtures`, so drafts never reach a build.
 - `SITE_JSON=1` switches Astro to JSON logs. `--json` sets it.
 
-`site contact` and `site csp` also need `CLOUDFLARE_ACCOUNT_ID` and a token scoped
-Account · D1 · Read; without either, they stop on one line naming it, and nothing else in the CLI is affected:
+`site csp` also needs `CLOUDFLARE_ACCOUNT_ID` and a token scoped
+Account · D1 · Read; without either, it stops on one line naming it, and nothing else in the CLI is affected:
 
 ```sh
 CLOUDFLARE_API_TOKEN="op://<vault>/<item>/credential" CLOUDFLARE_ACCOUNT_ID="op://<vault>/<item>/account id" op run -- mise run site csp --count
 ```
 
-The site operations read `CLOUDFLARE_API_TOKEN` from the environment
-(`op run`) and log PII access to `~/.local/state/jseverino.com/audit.log`.
+`site csp` reads `CLOUDFLARE_API_TOKEN` from the environment
+(`op run`) and logs PII access to `~/.local/state/jseverino.com/audit.log`.

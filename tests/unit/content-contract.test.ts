@@ -4,7 +4,7 @@ import { createPublicProjection, reviewedDate } from '../../bin/content-sync/pub
 import { FIELDS } from '../../bin/site/manage-model.ts';
 import { updateFrontmatter } from '../../bin/site/writeup-store/plan.ts';
 import { WriteupError } from '../../bin/site/writeup-store/store.ts';
-import { collectionFields, contentContractFingerprint, frontmatterIssues, projectFrontmatter } from '../../src/lib/content-contract.ts';
+import { collectionFields, frontmatterIssues, projectFrontmatter } from '../../src/lib/content-contract.ts';
 
 describe('canonical content contract', () => {
   test('projects only public fields and applies contract defaults', () => {
@@ -22,11 +22,6 @@ describe('canonical content contract', () => {
         featured: false,
       },
     );
-  });
-
-  test('fingerprint is a stable sha256 identifier', () => {
-    assert.match(contentContractFingerprint(), /^[a-f0-9]{64}$/);
-    assert.equal(contentContractFingerprint(), contentContractFingerprint());
   });
 
   test('writeup projection keeps the cover relative to the document and dates the review from the committed snapshot', () => {

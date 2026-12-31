@@ -271,11 +271,11 @@ mise run check
 On a typical run (observed May 24, 2026), this validates:
 - **Integrity:** Zero TypeScript errors and zero Astro check warnings.
 - **Scale:** Successful build of 70+ pages and 500+ optimized images.
-- **Optimization:** [Image weight limits](../tests/ARCHITECTURE.md#check-page-weightts) (no single image at or over
+- **Optimization:** [Image weight limits](../tests/audits/check-page-weight.ts) (no single image at or over
   1.5 MB).
 
 Operational work moved from monitoring a live runtime to verifying a static
-build. The current gates are in [`tests/ARCHITECTURE.md`](../tests/ARCHITECTURE.md).
+build. The current gates are in [`tests/README.md`](../tests/README.md).
 
 ## Business outcome
 

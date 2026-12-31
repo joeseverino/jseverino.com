@@ -2,12 +2,15 @@ import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import { type GetJson, lookup, snapshotPackages } from '../../bin/lib/package-registry.ts';
 
-const registries = (overrides: Record<string, unknown> = {}): GetJson =>
+const DOWNLOADS = 'https://api.npmjs.org/downloads/point/last-month';
+
+const registry = (overrides: Record<string, unknown> = {}): GetJson =>
   (async (url: string) => {
     const answers: Record<string, unknown> = {
-      'https://pypi.org/pypi/py-pkg/json': { info: { version: '1.2.3' } },
-      'https://registry.npmjs.org/npm-pkg': { 'dist-tags': { latest: '0.4.0' } },
-      'https://api.npmjs.org/downloads/point/last-month/npm-pkg': { downloads: 352 },
+      'https://registry.npmjs.org/alpha': { 'dist-tags': { latest: '1.2.3' } },
+      [`${DOWNLOADS}/alpha`]: { downloads: 41 },
+      'https://registry.npmjs.org/beta': { 'dist-tags': { latest: '0.4.0' } },
+      [`${DOWNLOADS}/beta`]: { downloads: 352 },
       ...overrides,
     };
     if (!(url in answers)) throw new Error(`HTTP 404: ${url}`);
@@ -17,38 +20,35 @@ const registries = (overrides: Record<string, unknown> = {}): GetJson =>
   }) as GetJson;
 
 describe('lookup', () => {
-  test('reads a PyPI version and an npm version with its monthly downloads', async () => {
-    assert.deepEqual(await lookup({ registry: 'pypi', name: 'py-pkg' }, registries()), { version: '1.2.3' });
-    assert.deepEqual(await lookup({ registry: 'npm', name: 'npm-pkg' }, registries()), { version: '0.4.0', downloadsPerMonth: 352 });
+  test('reads the latest version and the monthly downloads', async () => {
+    assert.deepEqual(await lookup('beta', registry()), { version: '0.4.0', downloadsPerMonth: 352 });
   });
 
   test('rejects a missing version and a non-numeric download count', async () => {
-    await assert.rejects(lookup({ registry: 'pypi', name: 'py-pkg' }, registries({ 'https://pypi.org/pypi/py-pkg/json': { info: {} } })), /no version/);
-    await assert.rejects(
-      lookup({ registry: 'npm', name: 'npm-pkg' }, registries({ 'https://api.npmjs.org/downloads/point/last-month/npm-pkg': { downloads: 'many' } })),
-      /missing a version or download count/,
-    );
+    const missing = /missing a version or download count/;
+    await assert.rejects(lookup('beta', registry({ 'https://registry.npmjs.org/beta': {} })), missing);
+    await assert.rejects(lookup('beta', registry({ [`${DOWNLOADS}/beta`]: { downloads: 'many' } })), missing);
   });
 });
 
 describe('snapshotPackages', () => {
-  const packages = [
-    { registry: 'pypi', name: 'py-pkg' },
-    { registry: 'npm', name: 'npm-pkg' },
-  ] as const;
+  const names = ['beta', 'alpha'];
 
-  test('keys every package by registry and name, sorted, with the date', async () => {
-    const result = await snapshotPackages(packages, { getJson: registries(), today: '2026-10-05' });
+  test('keys every package by name, sorted, with the date', async () => {
+    const result = await snapshotPackages(names, { getJson: registry(), today: '2026-10-05' });
     assert.ok(result.ok);
-    assert.deepEqual(result.snapshot, {
-      generatedAt: '2026-10-05',
-      packages: { 'npm:npm-pkg': { version: '0.4.0', downloadsPerMonth: 352 }, 'pypi:py-pkg': { version: '1.2.3' } },
-    });
+    assert.equal(
+      JSON.stringify(result.snapshot),
+      JSON.stringify({
+        generatedAt: '2026-10-05',
+        packages: { alpha: { version: '1.2.3', downloadsPerMonth: 41 }, beta: { version: '0.4.0', downloadsPerMonth: 352 } },
+      }),
+    );
   });
 
   test('one failed lookup fails the whole snapshot and names it', async () => {
-    const result = await snapshotPackages(packages, { getJson: registries({ 'https://pypi.org/pypi/py-pkg/json': new Error('registry down') }) });
+    const result = await snapshotPackages(names, { getJson: registry({ 'https://registry.npmjs.org/alpha': new Error('registry down') }) });
     assert.ok(!result.ok);
-    assert.deepEqual(result.failures, ['pypi:py-pkg: registry down']);
+    assert.deepEqual(result.failures, ['alpha: registry down']);
   });
 });

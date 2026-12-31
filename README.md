@@ -136,7 +136,6 @@ docs/         architecture, operations, and guides
 | [Commands](./docs/Commands.md) | every mise task |
 | [Release Checklist](./docs/Release-Checklist.md) | the release steps no gate covers |
 | [Dependencies](./docs/Dependencies.md) | runtime pins, deliberate version holds, and reviewing an update |
-| [Blueprint Setup](./docs/Blueprint-Setup.md) | every instance-specific value, for reuse |
 | [WordPress to Astro](./docs/WordPress-To-Astro-Migration.md) | why the site left WordPress, with measurements |
 
 ## License

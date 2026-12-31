@@ -2,17 +2,14 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
-import { after, test } from 'node:test';
+import { test } from 'node:test';
 import { fromRoot } from '../../src/lib/site-root.ts';
-import { scratchDirs, write } from './helpers/fs.ts';
-
-const dirs = scratchDirs('browser-visual-');
-after(dirs.cleanup);
+import { tempDir, write } from './helpers/fs.ts';
 
 // The task under a stand-in uname naming the platform, and a stand-in playwright that prints
 // its arguments; neither calls the real program.
 function run(platform: string, ...args: string[]) {
-  const bin = dirs.make();
+  const bin = tempDir('browser-visual-');
   for (const [name, body] of Object.entries({ uname: `echo ${platform}`, playwright: 'echo "playwright $*"' })) {
     write(path.join(bin, name), `#!/bin/sh\n${body}\n`);
     fs.chmodSync(path.join(bin, name), 0o755);

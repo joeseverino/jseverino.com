@@ -1,18 +1,15 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { after, test } from 'node:test';
+import { test } from 'node:test';
 import { fromRoot } from '../../src/lib/site-root.ts';
-import { scratchDirs } from './helpers/fs.ts';
+import { tempDir } from './helpers/fs.ts';
 import { runSummaryScript } from './helpers/summary-script.ts';
-
-const dirs = scratchDirs('gate-summary-');
-after(dirs.cleanup);
 
 // Each fixture is a report `mise run --report-file` wrote: a passing run, a run cut off by
 // --timeout with one gate failed and one cancelled, and a run that stopped before a task.
 function summarize(...fixtures: string[]): { summary: string; stdout: string } {
-  const dir = dirs.make();
+  const dir = tempDir('gate-summary-');
   const reports = path.join(dir, 'gates');
   fs.mkdirSync(reports);
   for (const fixture of fixtures) fs.copyFileSync(fromRoot(`tests/fixtures/mise-report/${fixture}.json`), path.join(reports, `${fixture}.json`));

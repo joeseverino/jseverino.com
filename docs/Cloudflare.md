@@ -46,18 +46,15 @@ depend on the Worker. The assets layer applies `_headers` to static assets only,
 so [`src/middleware.ts`](../src/middleware.ts) gives every response the Worker
 renders the `/*` rule's security headers, with a policy that has no hashes.
 
-[`check-headers.ts`](../tests/audits/check-headers.ts) (`mise run built:headers`) fails if
-the built `_headers` has a leftover placeholder, lists a path twice, lacks a
-`Content-Security-Policy` on `/*`, or lacks the detach-plus-set override on
-`/contact/*`. The edge suite proves the routing and the headers under
+The edge suite (`mise run browser:edge`) proves the routing and the headers under
 `astro preview`, which serves the build in the local Workers runtime.
 
 ## Platform limits
 
 | Feature | Limit | Used |
 |---|---|---|
-| WAF custom rules | 5, no regex | 2 here, 2 made in the dashboard; one stays free for an incident |
-| Rate-limiting rules | 1; path and verified-bot fields; per IP; 10 s period; 10 s block | 1: `/api/*`, 15 requests per 10 s |
+| WAF custom rules | 5, no regex | 5 of 5: 2 here, 1 derived to scope the rate limit, 2 made in the dashboard; none spare for an incident |
+| Rate-limiting rules | 1 per zone; path and verified-bot fields only, so no host; per IP; 10 s period; 10 s block | 1: `/api/*`, 15 requests per 10 s, on the site's hostnames only |
 | API Shield schema validation | Block is the only action | Block on `POST /api/contact` |
 | Workers Rate Limiting binding | available to the Worker | unused: the contact and report handlers count in D1 |
 
@@ -103,13 +100,29 @@ Rules live in `zone.json`, each with a ref `jseverino-com-<id>`. Apply creates,
 updates, or deletes only rules carrying that prefix; a rule added by hand in
 the dashboard during an incident is never touched.
 
+Other applications share the zone, so no rule may match beyond the site.
+`hosts` in `zone.json` names the site's hostnames once, and a rule's
+`expression` names none: the tool sends every rule as
+`(http.host in {<hosts>} and (<expression>))`.
+
 | Rule | Blocks |
 |---|---|
 | `api-request` | anything but `POST` under `/api/`; `/api/contact` without `application/json`; `/api/csp-report` without `application/csp-report`, `application/reports+json`, or `application/json` (a `; charset` suffix is fine) |
-| `sitedrift-production` | `/__sitedrift*` on `jseverino.com` and `www.jseverino.com` (the route already 404s there; this stops it at the edge) |
+| `sitedrift-production` | `/__sitedrift*` (the route already 404s in production; this stops it at the edge) |
 
-`cloudflare check` reports the custom rules in use, dashboard rules included,
-against the platform limit as `rule budget`.
+The rate limit (`rateLimit`, `api-rate`) is the zone's single rate-limiting
+rule. On the Free plan its expression may use only path and verified-bot
+fields, so it cannot name a host. Apply therefore derives one more custom rule
+from `hosts`, `api-rate-hosts`: a skip of the `http_ratelimit` phase for
+`(not http.host in {<hosts>})`, so the rate limit counts `/api/*` only on the
+site's hostnames. It is never written in `zone.json`, and `firewall` accepts
+no skip action, so no declared rule can skip anything.
+
+`cloudflare check` reports the custom rules in use, dashboard rules and the
+derived rule included, against the platform limit as `rule budget`. The zone
+uses all 5, so an incident has no free slot: free one by deleting a rule made
+in the dashboard, or block addresses with IP Access Rules, a separate product
+that does not count against this limit.
 
 ## API Shield
 
@@ -311,7 +324,7 @@ adds the entrypoint at build time.
 
 The D1 binding carries no ID: at deploy, `cf` looks the database up by name in
 the account and binds it, so the public file holds no account
-resource ID. `site contact` and `site csp` read the same name from there. The
+resource ID. `site csp` reads the same name from there. The
 database holds two tables, `contact_submissions` and `csp_reports`, described
 in [Security](./Security.md#d1-schema). Their schema is
 [`cloudflare/d1.sql`](../cloudflare/d1.sql); every statement is
@@ -336,8 +349,7 @@ token.
 
 The adapter's Vite plugin writes the `Env` interface and the Workers runtime
 types for that compatibility date into `.cloudflare/types/index.d.ts` whenever
-Astro loads its config: `astro sync`, `astro check`, `astro dev` and
-`astro build`. The file is gitignored, and every task that type-checks starts
-with one of those, so the types follow every config or `workerd` change.
+Astro loads its config: `astro sync`, `astro dev` and `astro build`. The file
+is gitignored, and every task that type-checks starts with one of those, so the types follow every config or `workerd` change.
 [`tsconfig.worker.json`](../src/tsconfig.worker.json) compiles the on-demand routes
 under them, apart from the Node and DOM program.

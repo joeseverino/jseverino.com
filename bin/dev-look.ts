@@ -2,19 +2,16 @@
 // look at a layout change before calling it done. Fails on a page that scrolls sideways or does
 // not load.
 
-import { type ChildProcess, spawn } from 'node:child_process';
-import { once } from 'node:events';
 import fs from 'node:fs';
-import http from 'node:http';
+import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import path from 'node:path';
-import { setTimeout as sleep } from 'node:timers/promises';
 import { pathToFileURL } from 'node:url';
-import { chromium, type Page } from '@playwright/test';
-import { buildOutDir } from '../src/lib/build-output.ts';
+import { chromium, type Page, type Response } from '@playwright/test';
+import { preview } from 'astro';
 import { errorMessage } from '../src/lib/error-message.ts';
 import { fromCheckoutCache, siteRoot } from '../src/lib/site-root.ts';
-import { sitemapUrls } from '../src/lib/sitemap.ts';
+import { builtSitemapPaths } from '../src/lib/sitemap.ts';
 import { cli, exitWith, positiveInt } from './lib/args.ts';
 import { mapLimit } from './lib/map-limit.ts';
 
@@ -75,66 +72,26 @@ const target = (page: string): Target => {
   return { label: pathname, path: pathname, status: 200, name: pathname.replace(/^\/|\/$/g, '').replaceAll('/', '-') || 'home' };
 };
 
-async function sitemapPaths(): Promise<string[]> {
-  const read = (url: string) => fs.promises.readFile(path.join(siteRoot, buildOutDir, new URL(url, 'https://site.invalid').pathname), 'utf8');
-  return (await sitemapUrls('/sitemap-index.xml', read)).map((url) => new URL(url).pathname);
+// The adapter passes no log level on to Vite, whose logger prints every request through console.log,
+// so serving mutes that and the look prints here. Warnings and errors still reach stderr.
+const print = console.log;
+
+// `astro preview` in this process: the build through the Cloudflare adapter's local Worker runtime,
+// as `mise run preview` serves it. It takes no lock, so it runs beside any other preview, on a port
+// the system picks. Disposing it waits until the runtime has exited and its temporary folder is gone.
+async function servePreview() {
+  console.log = () => {};
+  const server = await preview({ root: siteRoot, logLevel: 'error', server: { host: '127.0.0.1', port: 0 } });
+  // `server.port` is the port asked for; the adapter's HTTP server, which Astro does not type, holds the bound one.
+  const { port } = (server as typeof server & { server: Server }).server.address() as AddressInfo;
+  return { origin: `http://127.0.0.1:${port}`, [Symbol.asyncDispose]: () => server.stop() };
 }
 
-const freePort = async (): Promise<number> => {
-  const probe = http.createServer().listen(0, '127.0.0.1');
-  await once(probe, 'listening');
-  const { port } = probe.address() as AddressInfo;
-  await once(probe.close(), 'close');
-  return port;
+// The status a page answered with, and a server error's body, which says what broke.
+const answer = async (response: Response | null): Promise<string> => {
+  const status = response?.status() ?? 0;
+  return status >= 500 ? `status ${status} (${await response?.text()})` : `status ${status}`;
 };
-
-// `astro preview` serves the build through the Cloudflare adapter's local Worker runtime, as
-// `mise run preview` does. In a process group of its own, so the Worker runtime it starts stops
-// with it, and --ignore-lock keeps it in the foreground beside any other preview.
-function startPreview(port: number): { server: ChildProcess; stop: () => void; log: () => string } {
-  const server = spawn('astro', ['preview', '--host', '127.0.0.1', '--port', String(port), '--ignore-lock'], {
-    cwd: siteRoot,
-    detached: true,
-    stdio: ['ignore', 'pipe', 'pipe'],
-  });
-  let log = '';
-  server.stdout?.on('data', (chunk) => {
-    log += chunk;
-  });
-  server.stderr?.on('data', (chunk) => {
-    log += chunk;
-  });
-  const stop = () => {
-    if (server.exitCode !== null || server.signalCode !== null || server.pid === undefined) return;
-    try {
-      process.kill(-server.pid, 'SIGTERM');
-    } catch {
-      // The group is already gone.
-    }
-  };
-  process.on('exit', stop);
-  for (const signal of ['SIGINT', 'SIGTERM'] as const) {
-    process.once(signal, () => {
-      stop();
-      process.exit(128 + (signal === 'SIGINT' ? 2 : 15));
-    });
-  }
-  return { server, stop, log: () => log };
-}
-
-async function waitForServer(origin: string, server: ChildProcess, log: () => string): Promise<void> {
-  const deadline = Date.now() + 120_000;
-  while (Date.now() < deadline) {
-    if (server.exitCode !== null) throw new Error(`astro preview exited with ${server.exitCode}:\n${log()}`);
-    try {
-      await fetch(origin, { method: 'HEAD', signal: AbortSignal.timeout(5_000) });
-      return;
-    } catch {
-      await sleep(250);
-    }
-  }
-  throw new Error(`astro preview did not answer at ${origin} within 2 minutes:\n${log()}`);
-}
 
 // Lazy images load and every font and image has drawn, so a shot never catches a blank portrait.
 const settle = (page: Page) =>
@@ -218,17 +175,15 @@ async function look(): Promise<number> {
   const probe = values.eval ? (await import(pathToFileURL(path.resolve(process.env.MISE_ORIGINAL_CWD ?? '', values.eval)).href)).default : undefined;
   if (values.eval && typeof probe !== 'function') throw new Error(`--eval: ${values.eval} exports no default function`);
 
-  const pages = positionals.includes('all') ? [...(await sitemapPaths()), NOT_FOUND] : positionals;
+  const pages = positionals.includes('all') ? [...(await builtSitemapPaths()), NOT_FOUND] : positionals;
   const targets = [...new Map(pages.map((page) => [target(page).path, target(page)])).values()];
 
   fs.rmSync(outDir, { recursive: true, force: true });
   fs.mkdirSync(outDir, { recursive: true });
 
-  const port = await freePort();
-  const origin = `http://127.0.0.1:${port}`;
-  const preview = startPreview(port);
-  const browser = await chromium.launch();
   const started = Date.now();
+  await using server = await servePreview();
+  await using browser = await chromium.launch();
 
   // Each failure prints beside the page's shots as it happens, and again in the closing summary.
   const lookAtPage = async (page: Page, { label: pageLabel, path: pathname, status, name }: Target, { width, scheme, height }: Pass): Promise<string[]> => {
@@ -239,8 +194,8 @@ async function look(): Promise<number> {
       return failure;
     };
     try {
-      const response = await page.goto(`${origin}${pathname}`);
-      if (response?.status() !== status) return [fail(`status ${response?.status()}, expected ${status}`)];
+      const response = await page.goto(`${server.origin}${pathname}`);
+      if (response?.status() !== status) return [fail(`${await answer(response)}, expected ${status}`)];
       await settle(page);
       const failures: string[] = [];
       const { scrollWidth, viewportWidth, offenders } = await overflow(page);
@@ -248,10 +203,10 @@ async function look(): Promise<number> {
         const named = offenders.map((offender) => `${offender.name} [${offender.left}, ${offender.right}]`).join(', ');
         failures.push(fail(`scrolls sideways, ${scrollWidth}px wide in a ${viewportWidth}px viewport${named ? `: ${named}` : ''}`));
       }
-      if (probe) console.log(`${label}: ${JSON.stringify(await page.evaluate(probe, { path: pathname, width, scheme }))}`);
+      if (probe) print(`${label}: ${JSON.stringify(await page.evaluate(probe, { path: pathname, width, scheme }))}`);
       const file = path.join(outDir, `${name}-${width}-${scheme}.png`);
       const slices = await shoot(page, file, height);
-      console.log(slices ? `${file} (slices .1.png to .${slices}.png)` : file);
+      print(slices ? `${file} (slices .1.png to .${slices}.png)` : file);
       return failures;
     } catch (error) {
       return [fail(errorMessage(error))];
@@ -270,18 +225,11 @@ async function look(): Promise<number> {
   };
 
   const passes: Pass[] = widths.flatMap((width) => schemes.map((scheme) => ({ width, scheme, ...viewport(width) })));
-  let failures: string[];
-  try {
-    await waitForServer(origin, preview.server, preview.log);
-    // Three passes at a time, which a laptop's cores and memory hold beside the server.
-    failures = (await mapLimit(passes, 3, lookAt)).flat();
-  } finally {
-    await browser.close();
-    preview.stop();
-  }
+  // Three passes at a time, which a laptop's cores and memory hold beside the server.
+  const failures = (await mapLimit(passes, 3, lookAt)).flat();
 
   const pageCount = `${targets.length} page${targets.length === 1 ? '' : 's'}`;
-  console.log(`dev:look: ${pageCount} at ${widths.join(', ')} in ${schemes.join(' and ')}, ${((Date.now() - started) / 1000).toFixed(1)}s, in ${outDir}`);
+  print(`dev:look: ${pageCount} at ${widths.join(', ')} in ${schemes.join(' and ')}, ${((Date.now() - started) / 1000).toFixed(1)}s, in ${outDir}`);
   for (const failure of failures) console.error(`dev:look: ${failure}`);
   return failures.length ? 1 : 0;
 }

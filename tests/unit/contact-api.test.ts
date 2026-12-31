@@ -1,33 +1,24 @@
-// Contact endpoint with D1 and Turnstile stubbed. The Playwright contact spec mocks this API away,
+// Contact endpoint on the real D1 schema, with Turnstile stubbed. The Playwright contact spec mocks this API away,
 // so this is the only pre-production run of the validation ladder, honeypot, rate limit and D1 failures.
 
 import assert from 'node:assert/strict';
-import { afterEach, beforeEach, describe, test } from 'node:test';
+import { beforeEach, describe, mock, test } from 'node:test';
 import { type ContactEnv, submitContact } from '../../src/lib/api/contact.ts';
 import { CONTACT_PROPERTIES, CONTACT_RUNTIME } from '../../src/lib/api/contact-contract.ts';
 import { siteverifyAccepts, TURNSTILE_TEST_SECRETS } from '../../src/lib/api/turnstile.ts';
 import { createD1Sqlite } from './helpers/d1-sqlite.ts';
-import { createD1Stub } from './helpers/d1-stub.ts';
 import { assertMediaTypes, postRequest } from './helpers/requests.ts';
 
-const realFetch = globalThis.fetch;
-let turnstile: 'pass' | 'fail' | 'error';
-let siteverify: Record<string, unknown>;
-let turnstileCalls: FormData[];
+// What siteverify says, and how it answers; each test starts from a challenge that passed.
+let verdict: Record<string, unknown>;
+let siteverify: typeof fetch;
+const fetched = mock.method(globalThis, 'fetch', (...args: Parameters<typeof fetch>) => siteverify(...args));
+const turnstileCalls = () => fetched.mock.calls.map((call) => call.arguments[1]?.body as FormData);
 
 beforeEach(() => {
-  turnstile = 'pass';
-  siteverify = { hostname: 'jseverino.com', action: CONTACT_RUNTIME.turnstileAction };
-  turnstileCalls = [];
-  globalThis.fetch = (async (_url: unknown, init?: { body?: unknown }) => {
-    turnstileCalls.push(init?.body as FormData);
-    if (turnstile === 'error') throw new Error('network down');
-    return new Response(JSON.stringify({ success: turnstile === 'pass', ...siteverify }));
-  }) as typeof fetch;
-});
-
-afterEach(() => {
-  globalThis.fetch = realFetch;
+  verdict = { success: true, hostname: 'jseverino.com', action: CONTACT_RUNTIME.turnstileAction };
+  siteverify = async () => Response.json(verdict);
+  fetched.mock.resetCalls();
 });
 
 const validPayload = {
@@ -41,7 +32,7 @@ const validPayload = {
 const contactRequest = (body: unknown, headers: Record<string, string> = {}): Request =>
   postRequest('https://jseverino.com/api/contact', body, { 'Content-Type': 'application/json', ...headers });
 
-function call(request: Request, db: { prepare: unknown } = createD1Stub()) {
+function call(request: Request, db: { prepare: unknown } = createD1Sqlite()) {
   const env = { DB: db, TURNSTILE_SECRET_KEY: 'secret-key' };
   return submitContact(request, env as ContactEnv);
 }
@@ -106,15 +97,15 @@ describe('request validation', () => {
       const response = await call(contactRequest({ ...validPayload, [name]: 'unexpected' }));
       assert.equal(response.status, 400, name);
     }
-    assert.equal(turnstileCalls.length, 0);
+    assert.equal(turnstileCalls().length, 0);
   });
 
   test('enforces the body limit in UTF-8 bytes, not string length', async () => {
-    const db = createD1Stub();
+    const db = createD1Sqlite();
     const response = await call(contactRequest({ ...validPayload, message: '€'.repeat(3_000) }), db);
     assert.equal(response.status, 413);
-    assert.equal(db.queries.length, 0);
-    assert.equal(turnstileCalls.length, 0);
+    assert.equal(db.executed.length, 0);
+    assert.equal(turnstileCalls().length, 0);
   });
 
   test('rejects non-http source URLs', async () => {
@@ -146,25 +137,25 @@ describe('request validation', () => {
 
 describe('honeypot', () => {
   test('pretends success and stores nothing when the hidden field is filled', async () => {
-    const db = createD1Stub();
+    const db = createD1Sqlite();
     const response = await call(contactRequest({ ...validPayload, company: 'Bots Inc' }), db);
     assert.equal(response.status, 200);
     assert.deepEqual(await response.json(), { ok: true });
-    assert.equal(db.queries.length, 0);
-    assert.equal(turnstileCalls.length, 0);
+    assert.equal(db.executed.length, 0);
+    assert.equal(turnstileCalls().length, 0);
   });
 });
 
 async function assertRejectedUnstored(): Promise<void> {
-  const db = createD1Stub();
+  const db = createD1Sqlite();
   const response = await call(contactRequest(validPayload), db);
   assert.equal(response.status, 400);
-  assert.equal(db.queries.length, 0);
+  assert.equal(db.executed.length, 0);
 }
 
 describe('turnstile verification', () => {
   test('fails closed on an HTTP error even if its JSON claims success', async () => {
-    globalThis.fetch = async () => Response.json({ success: true }, { status: 503 });
+    siteverify = async () => Response.json({ success: true }, { status: 503 });
     await assertRejectedUnstored();
   });
 
@@ -175,7 +166,7 @@ describe('turnstile verification', () => {
       return abort.signal;
     });
     let cancelled = false;
-    globalThis.fetch = async (_input, init) => {
+    siteverify = async (_input, init) => {
       const signal = init?.signal;
       assert.ok(signal);
       return new Response(
@@ -195,37 +186,37 @@ describe('turnstile verification', () => {
         }),
       );
     };
-    const db = createD1Stub();
+    const db = createD1Sqlite();
     const response = await call(contactRequest(validPayload), db);
     assert.equal(response.status, 400);
     assert.equal(cancelled, true);
-    assert.equal(db.queries.length, 0);
+    assert.equal(db.executed.length, 0);
   });
 
   test('sends secret, token, caller IP, and a fresh idempotency key to siteverify', async () => {
     await call(contactRequest(validPayload, { 'CF-Connecting-IP': '203.0.113.7' }));
     await call(contactRequest(validPayload, { 'CF-Connecting-IP': '203.0.113.7' }));
-    assert.equal(turnstileCalls.length, 2);
-    assert.equal(turnstileCalls[0]?.get('secret'), 'secret-key');
-    assert.equal(turnstileCalls[0]?.get('response'), 'tok-1');
-    assert.equal(turnstileCalls[0]?.get('remoteip'), '203.0.113.7');
-    const keys = turnstileCalls.map((body) => String(body.get('idempotency_key')));
+    assert.equal(turnstileCalls().length, 2);
+    assert.equal(turnstileCalls()[0]?.get('secret'), 'secret-key');
+    assert.equal(turnstileCalls()[0]?.get('response'), 'tok-1');
+    assert.equal(turnstileCalls()[0]?.get('remoteip'), '203.0.113.7');
+    const keys = turnstileCalls().map((body) => String(body.get('idempotency_key')));
     assert.match(keys[0] ?? '', /^[0-9a-f-]{36}$/);
     assert.notEqual(keys[0], keys[1]);
   });
 
   test('rejects a token solved on another hostname', async () => {
-    siteverify.hostname = 'evil.example';
+    verdict.hostname = 'evil.example';
     await assertRejectedUnstored();
   });
 
   test('rejects a token minted for a different widget action', async () => {
-    siteverify.action = 'login';
+    verdict.action = 'login';
     await assertRejectedUnstored();
   });
 
   test('rejects a siteverify response that omits hostname and action', async () => {
-    siteverify = {};
+    verdict = { success: true };
     const response = await call(contactRequest(validPayload));
     assert.equal(response.status, 400);
   });
@@ -242,7 +233,7 @@ describe('turnstile verification', () => {
   });
 
   test('rejects when siteverify says no', async () => {
-    turnstile = 'fail';
+    verdict.success = false;
     const response = await call(contactRequest(validPayload));
     assert.equal(response.status, 400);
     const body = await response.json();
@@ -250,21 +241,15 @@ describe('turnstile verification', () => {
   });
 
   test('rejects when siteverify is unreachable', async () => {
-    turnstile = 'error';
+    siteverify = async () => {
+      throw new Error('network down');
+    };
     const response = await call(contactRequest(validPayload));
     assert.equal(response.status, 400);
   });
 });
 
 describe('rate limiting', () => {
-  test('returns 429 when the capped INSERT writes nothing', async () => {
-    const db = createD1Stub({ changes: 0 });
-    const response = await call(contactRequest(validPayload, { 'CF-Connecting-IP': '203.0.113.7' }), db);
-    assert.equal(response.status, 429);
-    assert.equal(db.queries.length, 1);
-    assert.match(db.queries[0]?.query ?? '', /INSERT INTO contact_submissions/);
-  });
-
   test('caps an IP at the hourly limit inside one statement', async () => {
     const db = createD1Sqlite();
     const statuses = [];
@@ -273,6 +258,7 @@ describe('rate limiting', () => {
     }
     assert.deepEqual(statuses, [...Array(CONTACT_RUNTIME.maxPerIpPerHour).fill(200), 429]);
     assert.equal(db.count('contact_submissions'), CONTACT_RUNTIME.maxPerIpPerHour);
+    assert.equal(db.executed.length, statuses.length, 'one statement a request, so concurrent ones cannot race past the cap');
 
     const other = await call(contactRequest(validPayload, { 'CF-Connecting-IP': '198.51.100.9' }), db);
     assert.equal(other.status, 200);
@@ -336,7 +322,8 @@ describe('persistence', () => {
   });
 
   test('returns 500 when the D1 insert fails', async () => {
-    const db = createD1Stub({ failRun: true });
+    const db = createD1Sqlite();
+    await db.prepare('DROP TABLE contact_submissions').run();
     const response = await call(contactRequest(validPayload), db);
     assert.equal(response.status, 500);
   });

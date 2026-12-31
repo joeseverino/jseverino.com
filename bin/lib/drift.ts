@@ -55,8 +55,16 @@ export function item(area: string, name: string, want: unknown, have: unknown, s
   return { area, name, want: show(want), have: show(have), status, steps, note };
 }
 
+// A setting that is ok when the live value is the wanted one, and otherwise a drift these steps fix.
+export const compared = (area: string, name: string, want: unknown, have: unknown, steps: Step[], note = ''): Item =>
+  same(want, have) ? item(area, name, want, have, 'ok') : item(area, name, want, have, 'drift', steps, note);
+
 export const changedKeys = (want: Record<string, unknown>, have: Record<string, unknown>): string[] =>
   [...new Set([...Object.keys(want), ...Object.keys(have)])].filter((key) => !same(want[key], have[key]));
+
+// A setting compared whole as an object; a drift names the keys that differ and takes one step.
+export const objectItem = (area: string, name: string, want: Record<string, unknown>, have: Record<string, unknown>, step: Step): Item =>
+  compared(area, name, want, have, [step], `differs: ${changedKeys(want, have).join(', ')}`);
 
 // A JSON value's own fields; anything but an object has none.
 export const fields = (value: unknown): Record<string, unknown> =>

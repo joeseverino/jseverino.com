@@ -17,8 +17,7 @@ const REQUIRED = new Set<string>(contract.request.required);
 const FIELDS = Object.entries(CONTACT_PROPERTIES) as [ContactField, ContractProperty][];
 
 export type ContactValidation =
-  | { ok: true; value: ContactFields }
-  | { ok: false; reason: 'invalid' | 'missing' | 'too_short' | 'too_long' | 'email' | 'uri'; field?: ContactField };
+  { ok: true; value: ContactFields } | { ok: false; reason: 'invalid' | 'missing' | 'too_short' | 'too_long' | 'email' | 'uri'; field?: ContactField };
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 

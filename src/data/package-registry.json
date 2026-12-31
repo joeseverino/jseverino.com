@@ -1,11 +1,11 @@
 {
   "generatedAt": "2026-10-20",
   "packages": {
-    "npm:branding-engine": {
+    "branding-engine": {
       "version": "0.9.0",
       "downloadsPerMonth": 576
     },
-    "npm:sitedrift": {
+    "sitedrift": {
       "version": "0.5.0",
       "downloadsPerMonth": 554
     }

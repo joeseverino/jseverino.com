@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { educationExportFile, existingDir, lifeVaultRoot, resumeEngineRoot, vaultRoot } from '../../bin/lib/local-paths.ts';
+import { educationExportFile, lifeVaultRoot, resumeEngineRoot, vaultRoot } from '../../bin/lib/local-paths.ts';
 
 test('vault root: VAULT_DIR, then NOTES_HOME', () => {
   assert.equal(vaultRoot({ VAULT_DIR: '/v', NOTES_HOME: '/n' }), '/v');
@@ -23,8 +23,4 @@ test('every machine path comes from its variable, with no default', () => {
 test('education export: an explicit file, otherwise none', () => {
   assert.equal(educationExportFile({ EDUCATION_EXPORT_FILE: '/d.json' }), '/d.json');
   assert.equal(educationExportFile({}), undefined);
-});
-
-test('a missing directory is one line', () => {
-  assert.throws(() => existingDir('vault', '/nowhere/vault', 'VAULT_DIR'), /^Error: vault not found: \/nowhere\/vault \(set VAULT_DIR\)$/);
 });

@@ -4,7 +4,7 @@ export const FRONTMATTER_SCHEMA = CORE_SCHEMA.withTags(mergeTag, timestampTag);
 
 // Where a document's frontmatter sits, as offsets into the text given (a BOM counted).
 export interface FrontmatterBlock {
-  // From the opening line's break up to the closing fence's: the text gray-matter hands to YAML.
+  // From the opening line's break up to the closing fence's: the text YAML parses.
   yaml: string;
   yamlStart: number;
   contentStart: number;
@@ -14,7 +14,7 @@ export interface FrontmatterBlock {
 
 const OPENING_LINE = /^\uFEFF?---(?!-)[^\r\n]*/;
 
-// gray-matter's byte semantics: `---` opens on line one (after a BOM), the first `\n---` closes,
+// `---` opens on line one (after a BOM), the first `\n---` closes,
 // one line break after is dropped. Every reader and writer of frontmatter finds it here.
 export function frontmatterBlock(text: string): FrontmatterBlock | undefined {
   const yamlStart = OPENING_LINE.exec(text)?.[0].length;

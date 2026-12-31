@@ -30,8 +30,7 @@ export async function buildOutputProblems(root: string): Promise<string[]> {
 }
 
 export type WrapResult =
-  | { installed: true; files: number; branch: string; scriptHashes: string[]; styleHashes: string[] }
-  | { installed: false; reason: string };
+  { installed: true; files: number; branch: string; scriptHashes: string[]; styleHashes: string[] } | { installed: false; reason: string };
 
 // The deploy's wrap of the build under root: refuses a build it should not upload, then
 // wraps when env names a Workers CI preview branch and fills the CSP again.

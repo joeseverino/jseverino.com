@@ -1,111 +1,124 @@
 # Tests and validation
 
-Every change passes five layers: Node audits that assert invariants about the
-source and the build, unit tests, Playwright specs that drive the **built**
-output in a browser, request specs against it in the Cloudflare runtime, and
-post-deploy probes against each deployment. This directory holds the first
-four; the task files under [`mise-tasks/`](../mise-tasks/) name each one a
-gate, and the aggregates in [`mise.toml`](../mise.toml) sequence them.
-
-> This file is the tour. The map of every spec and audit, with the gate that
-> runs it and the rules they share, is **[ARCHITECTURE.md](./ARCHITECTURE.md)**.
-
-```
-tests/
-├── audits/        Node checks: assert an invariant, exit non-zero with the fix on failure
-├── unit/          node:test specs for the code and for single repository files, no build or browser
-├── edge/          request specs against the build served by astro preview (API routes, _headers, built policy)
-├── playwright/    browser specs against the build served by astro preview
-└── fixtures/      the synthetic content the visual suite builds
-```
-
-Each check is a mise task named `<job>:<gate>` (`checks:*` before the build,
-`built:*` on it, `browser:*` in a browser), and each aggregate runs its job by
-glob, so a new task runs locally and in CI with no second list to edit.
-
-## How it fits together
-
-The [validation flow](../docs/Development.md#gates) traces a change from the
-local gates through the pull request's CI and preview to production.
-
-| Gate | Runs | Covers |
-| :--- | :--- | :--- |
-| `mise run fast` | local | the static gates: duplication, types, repository policy, docs, CSS lint, unit tests, `astro check`, the draft guard |
-| `mise run check` | local and CI (`build`) | the static gates, the production build, then page and image weight, internal links, structural HTML, the built headers, and SEO |
-| `mise run browser` | local and CI (`e2e`, `visual`, `edge`) | one build, then the cross-browser, visual, and edge runtime suites, one at a time |
-| `mise run deploy:verify` | after a deploy | live headers and CSP hash coverage of inline code, sitemap 200s, a real 404, the contact gate, `security.txt` parity; on production also remote CI status and open CodeQL alerts |
-
-`mise tasks --hidden` lists every gate with what it asserts.
-`mise run ci` runs `check` and then `browser`: every gate the pipeline runs.
-Each phase keeps going past a failure and ends on the gates that failed; each
-failing gate prints its own fix.
-
-## The layers
-
-[The layer map](./ARCHITECTURE.md#the-layers) says what each directory runs
-against, and [its table](./ARCHITECTURE.md#every-spec-and-audit) what each spec
-and audit proves. The [routes suite](./playwright/routes.single.spec.ts) and the
-[responsive layout suite](./playwright/responsive-layout.single.spec.ts) read
-every page from the sitemap, so a new writeup is covered with no test to add.
-The visual suite renders the fixture content only, so a publish never moves a
-baseline.
-
-## What it catches
-
-A full Playwright run, reported:
-
-<img src="./playwright/examples/playwright-html-report.png" alt="Playwright HTML test report" width="600">
-
-Visual regression pins page and component screenshots to macOS Chromium baselines.
-A stray header-height change, for example, is caught as a pixel diff before it can
-merge:
-
-| Expected | Actual | Diff |
-| :---: | :---: | :---: |
-| <img src="./playwright/examples/visual-diff/header-shift/expected.png" alt="Expected baseline" width="220"> | <img src="./playwright/examples/visual-diff/header-shift/actual.png" alt="Actual run" width="220"> | <img src="./playwright/examples/visual-diff/header-shift/diff.png" alt="Diff" width="220"> |
-
-Functional failures screenshot the page at the moment of the failed assertion,
-here the contact form submitted without solving Turnstile:
-
-<img src="./playwright/examples/functional-failures/contact-form-failure.png" alt="Contact form Turnstile validation failure" width="500">
-
-Every baseline is under [`visual.spec.ts-snapshots/`](./playwright/visual.spec.ts-snapshots/).
-
-## Writing a test
-
-A test's name is the behavior it holds, written as a sentence: what is true,
-with no subject prefix and no "should". A name never holds a value computed when
-the file loads (a time, a random path): each Playwright worker loads the file
-again, and a name that differs between them fails the run as a test not found. A `describe` groups tests only where a
-file holds more than one subject; it never wraps a whole file. Each behavior is
-tested once, and setup two files share lives in `unit/helpers/` or
-`playwright/helpers/`.
-
-A test that holds one repository file to a rule (a workflow's permissions,
-`repo.json`, the mise config) lives in `unit/` beside the logic tests: it reads
-files and needs no build or browser, so `checks:unit` runs it in the fast gate.
-An audit in `audits/` is its own gate, for a rule over every file or over the
-build, and prints the fix for each failure.
-
-## Run it
+Every change passes the layers below. Each check is a mise task, a gate,
+declared in its job's file under [`mise-tasks/`](../mise-tasks/):
+`mise tasks --hidden` lists every gate with what it asserts, and
+[Development](../docs/Development.md#gates) has the model that runs them locally,
+in CI and after a deploy.
 
 ```sh
-mise tasks                                   # every task with what it asserts or does
-
 mise run fast                                # the static gates, collect-all
 mise run check                               # + the build and every gate on it
 mise run ci                                  # + the browser suites
 
-mise run checks:unit                         # unit suite (fast, no browser)
-mise run checks:unit tests/unit/json.test.ts # one spec, under the pinned Node
+mise run checks:unit tests/unit/json.test.ts # one unit spec, under the pinned Node
+mise run checks:lint bin/dev-look.ts         # lint only the files a change touches
 mise run browser:edge                        # the edge runtime suite
-mise run browser:e2e                         # functional specs across Chromium, Firefox, WebKit
-mise run browser:visual                      # visual regression (macOS Chromium)
+mise run browser:e2e smoke.spec.ts --ui      # one functional spec, in Playwright's runner
 mise run browser:visual --update-snapshots   # re-baseline after an intentional design change
-mise run dev:look all                        # see every page at each width and scheme; fails on sideways scroll
+mise run dev:look all                        # see every page at each width and scheme
 ```
 
----
+## The layers
 
-The map: [ARCHITECTURE.md](./ARCHITECTURE.md), with every spec and audit, the
-gate that runs it, and the rules they share.
+| Layer | Holds | Runs against | Gates |
+| :--- | :--- | :--- | :--- |
+| [`audits/`](./audits/) | an invariant over every file, or over the build | the source tree, or the build in `.cloudflare/output/` | `checks:*` before the build, `built:*` on it |
+| [`unit/`](./unit/) | library logic, and one repository file's rule (a workflow's permissions, `repo.json`) | the code itself, with no build or browser | `checks:unit` |
+| [`playwright/`](./playwright/) | rendered and interactive behavior | the build served by `astro preview`, in a browser | `browser:e2e`, and `browser:visual` for the fixture build |
+| [`edge/`](./edge/) | headers, the CSP and the API routes | the build in the local Workers runtime, by request | `browser:edge` |
+| [`bin/deploy-verify.ts`](../bin/deploy-verify.ts) | what only a deployment shows | a live deployment | `deploy:verify` |
+
+Beside these, `checks:lint` holds source rules through Biome and the plugins in
+`tests/*.grit` ([Development](../docs/Development.md#code)).
+
+## Design rules
+
+- **The build under test.** The browser and edge suites serve the build through
+  `astro preview`, which runs it in Cloudflare's `workerd` through the adapter,
+  never the dev server. Each of their tasks builds it first through `depends`,
+  so a suite always serves its own tree's build.
+- **Projects by file name.** In [`playwright.config.ts`](./playwright.config.ts),
+  `*.mobile.spec.ts` runs on the mobile devices, `*.single.spec.ts` on
+  `chromium-desktop` alone, and the rest on every desktop engine. In CI a
+  failure runs once more with a trace, and a pass only on that retry fails the run.
+- **One harness.** Every browser and edge spec imports `test` and `expect` from
+  [`helpers/test.ts`](./playwright/helpers/test.ts), which a `noRestrictedImports`
+  override in `biome.jsonc` enforces. On WebKit that module drops
+  `upgrade-insecure-requests` from the preview's document CSP, since WebKit
+  upgrades the plain-http preview and loads nothing; production keeps the
+  directive. Its route turns on WebKit's interception, which fails Turnstile's
+  `blob:` load, so the module names that one console error for `smoke.spec.ts`.
+- **Pages from the sitemap.** The [routes](./playwright/routes.single.spec.ts) and
+  [responsive layout](./playwright/responsive-layout.single.spec.ts) suites read
+  every page from the sitemap, so a new writeup is covered with no test to add.
+- **Content by capability.** The functional specs resolve writeups from the
+  synced snapshot by what they hold ([`helpers/writeups.ts`](./playwright/helpers/writeups.ts)),
+  so renaming a writeup breaks no gate. The visual suite builds only the
+  synthetic tree in [`fixtures/content/`](./fixtures/content/), with no network
+  call, so a baseline moves only with a layout or a fixture, never a publish.
+- **D1 writes meet the schema.** A unit spec that runs a D1 writer builds
+  `cloudflare/d1.sql` in `node:sqlite` ([`d1-sqlite.ts`](./unit/helpers/d1-sqlite.ts)),
+  so SQLite rejects a column the schema lacks.
+
+## Writing a test
+
+- **Name.** A test's name is the behavior it holds, written as a sentence: what
+  is true, with no subject prefix and no "should". It never holds a value
+  computed when the file loads (a time, a random path): each Playwright worker
+  loads the file again, and a name that differs between them fails the run as a
+  test not found.
+- **Shape.** Each behavior is tested once. A `describe` groups tests only where
+  a file holds more than one subject; it never wraps a whole file. Setup two
+  files share lives in `unit/helpers/` or `playwright/helpers/`.
+- **Elements as a person finds them.** A spec finds an element by role, label or
+  text. A class stays only where the test measures that component's own style
+  or shoots it alone. A lookup for an element that ships hidden passes
+  `includeHidden`, so a hidden assertion still names a real element.
+- **Readiness is a condition.** A spec waits on Playwright's own assertions,
+  `expect.poll`, or the page's own events, never a sleep or `networkidle`.
+- **Turnstile stays out.** A spec that does not test the challenge aborts its
+  script (`withoutTurnstile`), since its always-pass key solves on its own
+  schedule. The contact spec writes the token field the widget writes.
+
+## Adding an audit
+
+1. Write `tests/audits/check-<thing>.ts`. Resolve paths from `siteRoot` in
+   [`src/lib/site-root.ts`](../src/lib/site-root.ts) and read built pages through
+   `builtPages()`. Export the rule and run it only under `import.meta.main`, so
+   a unit spec tests it without a repo or a build. End through `finish()` in
+   [`lib.ts`](./audits/lib.ts), which requires a fix: one for a single rule's
+   problems, or one on each problem.
+2. Declare the task in [`mise-tasks/checks.toml`](../mise-tasks/checks.toml) as
+   `checks:<thing>` or [`mise-tasks/built.toml`](../mise-tasks/built.toml) as
+   `built:<thing>`, hidden, with a `description` stating what a pass
+   guarantees. The aggregates run it by glob.
+
+## The edge suite
+
+The API routes and the served [`public/_headers`](../public/_headers) exist only
+in the Workers runtime, so the browser suite cannot see them. The edge suite
+uses Playwright's request fixture alone, on the port
+[`playwright.edge.config.ts`](./playwright.edge.config.ts) sets. Its
+expectations are the functions in
+[`src/lib/edge-expectations.ts`](../src/lib/edge-expectations.ts), which
+`deploy:verify` asserts against a live deployment.
+
+## Post-deploy verification
+
+`mise run deploy:verify` runs from a clean `main` checkout after a merge
+deploys. It waits for the commit's required checks and its `deploy` check, then
+probes the live site, every check even after an earlier one fails:
+
+- headers, with HSTS, on `/`, `/contact/` and a writeup from the sitemap;
+- every sitemap route answers 200 and matches the `dist` branch byte for byte;
+- the home page's inline script and stylesheet are covered by the CSP's hashes;
+- cache rules on a fingerprinted and a stable asset, and a real 404;
+- the contact form carries a Turnstile site key, and a post without a valid
+  token is refused;
+- the preview proxy is absent, `security.txt` matches the committed file, and
+  no CodeQL alert is open.
+
+The `preview` and `deploy` workflows run it with `--origin` against a Worker
+version's own preview URL, before that version takes any traffic;
+`mise run deploy:verify --help` lists the flags.

@@ -60,7 +60,7 @@ export function collectReferences(markdown: string): Reference[] {
   const found = new Map<string, string>();
   for (const raw of destinations) {
     const ref = normalizeLocalAssetRef(raw);
-    if (ref && !found.has(ref)) found.set(ref, raw);
+    if (ref) found.getOrInsert(ref, raw);
   }
   return [...found].map(([ref, raw]) => ({ ref, raw }));
 }

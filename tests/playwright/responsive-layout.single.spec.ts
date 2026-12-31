@@ -1,4 +1,5 @@
-import { builtSitemapPaths, expect, test, withoutTurnstile } from './helpers/test.ts';
+import { builtSitemapPaths } from '../../src/lib/sitemap.ts';
+import { expect, test, withoutTurnstile } from './helpers/test.ts';
 
 // Runs in the page: the document's width, and for each table box whether its table fits or
 // scrolls, and the tokens (runs between spaces and dashes: a name, an address, a path) it
@@ -35,14 +36,15 @@ function measureLayout() {
 const widths = [320, 390, 768, 1440];
 
 // Every sitemap page, plus the software tab its hash opens, at the narrowest supported phone,
-// tablet and desktop: no page scrolls sideways, and every table either fits its box or scrolls
+// tablet and desktop: each answers 200, no page scrolls sideways, and every table either fits its box or scrolls
 // inside it, with no token in a cell broken to fit. One test per page keeps each test's cost
-// flat as the site grows. The layout is CSS alone (no script reads the viewport), so one load
+// flat as the site grows. Playwright starts the web server, and with it the build, before it loads
+// this file, and every worker reads the same sitemap, so each one lists the same tests. The layout is CSS alone (no script reads the viewport), so one load
 // resized through the widths lays out as a load at each would.
 for (const path of [...(await builtSitemapPaths()), '/portfolio/#software']) {
-  test(`${path} stays within the viewport at every supported width`, async ({ page }) => {
+  test(`${path} answers 200 and stays within the viewport at every supported width`, async ({ page }) => {
     await withoutTurnstile(page);
-    await page.goto(path);
+    expect((await page.goto(path))?.status()).toBe(200);
     await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
 
     for (const width of widths) {

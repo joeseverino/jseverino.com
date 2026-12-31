@@ -51,10 +51,10 @@ Each schema has one versioned source. [`contracts/content.v1.json`](../contracts
 The Software tab of `/portfolio` is not vault-synced. Its repository facts (which repos, description, primary language, last push) come from the GitHub account's public repos, so a repo's GitHub description is its card's on the next snapshot:
 
 - [`src/lib/github.ts`](../src/lib/github.ts) reads the committed snapshot [`src/data/github-repos.json`](../src/data/github-repos.json), so builds never call GitHub and need no token. `mise run snapshot:github` refreshes it after a description changes or a repo is added.
-- [`src/data/package-registry.json`](../src/data/package-registry.json) is the matching snapshot of PyPI and npm versions and monthly downloads. `mise run snapshot:software` refreshes it after a package publishes, and writes nothing if any lookup fails.
+- [`src/data/package-registry.json`](../src/data/package-registry.json) is the matching snapshot of npm versions and monthly downloads. `mise run snapshot:software` refreshes it after a package publishes, and writes nothing if any lookup fails.
 - [`src/lib/software.config.ts`](../src/lib/software.config.ts) is the one hand-kept input: the skip list, featured set, order, writeup cross-links, and the package mappings GitHub cannot know. [`src/lib/software.ts`](../src/lib/software.ts) composes it with the snapshots.
 
-Registry requests time out after five seconds, response bodies included. Content, GitHub, and software loaders share pending work through [`async-cache.ts`](../src/lib/async-cache.ts), and a failed load can be retried.
+Registry requests time out after five seconds, response bodies included.
 
 ## 3. Sync pipeline
 
@@ -75,7 +75,7 @@ Masters are cached by source hash and encoder version under the cache root every
 
 Astro content collections are registered in [`src/content.config.ts`](../src/content.config.ts). Their field validators come from the committed generated module [`src/generated/content-schema.ts`](../src/generated/content-schema.ts), derived from [`contracts/content.v1.json`](../contracts/content.v1.json), which lists every field. To add or change a field, edit the contract beside the fields it resembles and run `mise run sync:contract`.
 
-The committed snapshot holds no drafts (`mise run checks:drafts`). `site dev --drafts` syncs unpublished content into the gitignored `.cache/drafts` overlay and points the dev server at it through `SITE_CONTENT_ROOT`; the loaders render unpublished entries only under `astro dev`.
+The committed snapshot holds no drafts; `site dev --drafts` previews them from an overlay ([Vault Workflow](./Vault-Workflow.md#publish-contract)), and the loaders render unpublished entries only under `astro dev`.
 
 ## 5. Markdown rendering
 
@@ -91,7 +91,7 @@ Documents are MDX, rendered by Astro 7's default Markdown processor, [Sätteri](
 
 ## 6. Site chrome and taxonomy
 
-Site chrome is repository configuration; the vault holds none of it. [`src/lib/site.ts`](../src/lib/site.ts) is a typed object (name, job title, summary, skills, social links, navigation, URLs) derived from the instance primitives in [`src/lib/site-config.ts`](../src/lib/site-config.ts), which is dependency-free so `bin/` scripts and `astro.config.ts` import the same values ([Blueprint Setup](./Blueprint-Setup.md)). The header, footer, and `SeoHead` import it directly, and `astro check` validates its shape.
+Site chrome is repository configuration; the vault holds none of it. [`src/lib/site.ts`](../src/lib/site.ts) is a typed object (name, job title, summary, skills, social links, navigation, URLs) derived from the instance primitives in [`src/lib/site-config.ts`](../src/lib/site-config.ts), which is dependency-free so `bin/` scripts and `astro.config.ts` import the same values. The header, footer, and `SeoHead` import it directly, and `astro check` validates its shape.
 
 Technology labels and groupings come from [`src/content/technology-groups.md`](../src/content/technology-groups.md). Writeups store technology slugs, and the renderer resolves them to labels and groups at build time.
 
@@ -139,7 +139,7 @@ Encodes are cached in `ASTRO_CACHE_DIR`, under the shared cache root, so a build
 
 ## 11. Build output
 
-`mise run build` writes Cloudflare's Build Output under `.cloudflare/output/v1/`: the Worker's config and bundle, and the static site in its assets directory, which `astro preview` serves and `cf` deploys. [`src/lib/build-output.ts`](../src/lib/build-output.ts) is the one place that names the paths; the CI jobs that install no packages import it, so it writes them out, and a unit test holds them to Cloudflare's own `@cloudflare/build-output-utils`. [`bin/build-static.ts`](../bin/build-static.ts) writes the content index, runs `astro build`, then fills the CSP. Production ships that build unchanged, and a preview wraps it afterwards (`mise run preview:wrap`, [Deployment Preview Review](./Deployment-Preview-Review.md)). `astro build` runs with `--silent`, so a passing build prints only the content index and CSP lines and a failing one still prints Astro's error; `--timings` keeps Astro's log, and `site --json` switches it to Astro's JSON logger ([Site CLI](./Site-CLI.md)).
+`mise run build` writes Cloudflare's Build Output under `.cloudflare/output/v1/`: the Worker's config and bundle, and the static site in its assets directory, which `astro preview` serves and `cf` deploys. [`src/lib/build-output.ts`](../src/lib/build-output.ts) is the one place that names the paths; the CI jobs that install no packages import it, so it writes them out, and a unit test holds them to Cloudflare's own `@cloudflare/build-output-utils`. [`bin/build-static.ts`](../bin/build-static.ts) runs `astro build`, then writes the embeddable stylesheet and fills the CSP. Production ships that build unchanged, and a preview wraps it afterwards (`mise run preview:wrap`, [Deployment Preview Review](./Deployment-Preview-Review.md)). `astro build` runs with `--silent`, so a passing build prints only the CSP line and a failing one still prints Astro's error; `--timings` keeps Astro's log, and `site --json` switches it to Astro's JSON logger ([Site CLI](./Site-CLI.md)).
 
 ```text
 .cloudflare/output/v1/workers/default/
@@ -149,7 +149,6 @@ Encodes are cached in `ASTRO_CACHE_DIR`, under the shared cache root, so a build
     ├── _astro/                     # fingerprinted bundles, stylesheets, encoded images and the font
     ├── _headers                    # response headers, the CSP written at build
     ├── _redirects                  # redirects, copied from public/
-    ├── content-index.json          # writeup index for HQ, generated at build
     ├── .well-known/
     │   ├── security.txt            # clear-signed RFC 9116 disclosure pointer
     │   └── openpgpkey/             # WKD public key for encrypted vulnerability reports

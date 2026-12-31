@@ -88,13 +88,7 @@ test.describe('contact form', () => {
   });
 
   test('a verified submit posts the fields and the token, confirms, and clears the form', async ({ page }) => {
-    await page.route('/api/contact', async (route) => {
-      await route.fulfill({
-        status: 200,
-        contentType: 'application/json',
-        body: JSON.stringify({ ok: true }),
-      });
-    });
+    await page.route('/api/contact', (route) => route.fulfill({ json: { ok: true } }));
 
     await fillContact(page, 'Jane Doe', 'jane@example.com', 'Mocked message content');
     await solveTurnstile(page);

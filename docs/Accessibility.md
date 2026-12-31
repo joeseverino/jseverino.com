@@ -10,7 +10,7 @@ Accessibility is a property of the rendered HTML and CSS. This file records the 
 
 ## Skip link
 
-`BaseLayout.astro` renders a `<a class="skip-link" href="#main">` as the first focusable element on every page. It sits off-screen until focused, then slides into view (WCAG 2.4.1, Bypass Blocks), so it takes no layout space. Its style lives in [`src/styles/accessibility.css`](../src/styles/accessibility.css) under `.skip-link`.
+A skip link to `#main` is the first focusable element on every page (WCAG 2.4.1, Bypass Blocks). It sits off-screen until focused and takes no layout space.
 
 ## Landmarks and ARIA
 
@@ -30,15 +30,12 @@ An image may use `alt=""` only when it is decorative or its figure caption says 
 
 ## Focus management
 
-Every interactive element keeps the browser's focus ring. The only rules that remove it are on the contact form's fields, which draw their own border and glow on `:focus`, and on the lightbox `<dialog>` itself, whose controls keep theirs. Components add a `:focus-visible` state that matches their hover (links, buttons, tags, the theme control), so a keyboard user sees the same emphasis a pointer gets and a click leaves none behind; a card raises its border on `:focus-within`. [`src/styles/accessibility.css`](../src/styles/accessibility.css) shows the skip link on `:focus` and, under forced colors, gives every link, button, field and summary a `Highlight` outline on `:focus`.
+Every interactive element keeps a visible focus indicator. Only two rules replace the browser's ring: the contact form's fields draw their own border and glow, and the lightbox `<dialog>` leaves it to its controls. A keyboard user sees the same emphasis a pointer gets on hover, and a click leaves none behind.
 
-## Reduced motion
+## User preferences
 
-A `@media (prefers-reduced-motion: reduce)` block in [`src/styles/accessibility.css`](../src/styles/accessibility.css) collapses every animation and transition to `0.01ms` and forces `scroll-behavior: auto`. These declarations use `!important` so component-level transition selectors cannot override the preference.
-
-## Forced colors
-
-The `forced-colors: active` block preserves visible borders and focus outlines for buttons, tags, form controls, cards, navigation, and tooltips. Backdrop blur is disabled because forced-colors surfaces should remain opaque and system-controlled. Chromium emulation verifies the contact form focus and control borders in Playwright.
+- **Reduced motion.** Under `prefers-reduced-motion: reduce` every animation and transition collapses, and no component can override it.
+- **Forced colors.** Under `forced-colors: active` controls, cards and navigation keep visible borders, focus draws a system-colored outline, and backdrop blur is off. Playwright checks the contact form's focus and borders under Chromium's emulation.
 
 ## Keyboard navigation
 
@@ -56,58 +53,40 @@ Nothing on the site requires a pointer to operate.
 
 ## Color theme
 
-The site renders in light or dark. Both come from one set of dual-valued tokens in [`src/styles/tokens.css`](../src/styles/tokens.css): `:root` declares `color-scheme: light dark`, and each themeable token holds a `light-dark(light, dark)` pair. There is no dark stylesheet and no `[data-theme]` cascade to keep in sync.
+The site renders in light or dark from one set of dual-valued tokens in [`src/styles/tokens.css`](../src/styles/tokens.css). Auto, which follows the operating system, is the default and needs no JavaScript.
 
-Auto is the default and needs no JavaScript: with `color-scheme: light dark` set, the browser resolves every `light-dark()` token against `prefers-color-scheme`.
+The control in the footer ([`src/components/ThemeToggle.astro`](../src/components/ThemeToggle.astro)) offers Auto, Light, and Dark, so an explicit choice can be released back to the system:
 
-The three-state control in the footer ([`src/components/ThemeToggle.astro`](../src/components/ThemeToggle.astro)) only overrides that. It offers Auto, Light, and Dark, so an explicit choice can be released back to the OS. Details:
-
-- The control is a `role="group"` of three buttons, each carrying `aria-label` and `aria-pressed`. Segments are 28x24 CSS px, above the WCAG 2.2 target-size minimum (2.5.8).
-- An explicit choice sets `data-theme-mode` on `<html>`, whose `light` and `dark` values pin `color-scheme` in `tokens.css`, and persists to `localStorage`; auto clears the stored choice.
-- A blocking inline script in [`src/layouts/BaseLayout.astro`](../src/layouts/BaseLayout.astro) applies a stored choice before first paint, so an overridden theme never flashes the OS theme first. It also stamps `data-theme-mode` on `<html>`, which is what reveals the control.
-- `<meta name="color-scheme" content="light dark">` sits in the head alongside that script. It duplicates the `color-scheme` in `base.css` deliberately: until the stylesheet loads the document scheme is `normal`, which paints a white canvas with light scrollbars and form controls on a dark-mode OS. The meta is parsed first, so the first frame is already dark.
-- With JavaScript off, the control does not render at all, because it could not do anything. Auto is unaffected.
-- `<meta name="theme-color">` ships as a light and a dark pair scoped by `prefers-color-scheme`, carrying the page background for each theme (`SURFACE` in [`src/lib/brand.ts`](../src/lib/brand.ts), projected from `--color-bg`) so the browser toolbar blends into the page. The metas sit above the boot script in the head, and the script re-points them for an explicit choice: browsers sample `theme-color` while parsing the head, so a deferred fixup lands after it has already been read. Safari on macOS samples once per load and does not re-read on an in-place toggle; the tint corrects on the next navigation.
-- The code-block and terminal palette (`--code-*`, `--term-*`) stays dark in both themes, like a real terminal.
+- It is a `role="group"` of three buttons, each carrying `aria-label` and `aria-pressed`. Segments are 28x24 CSS px, above the WCAG 2.2 target-size minimum (2.5.8).
+- An inline script in the head applies a stored choice before first paint, so an overridden theme never flashes the system's first. `<meta name="color-scheme">` stands beside it, since until the stylesheet loads the browser would otherwise paint a white canvas on a dark-mode system.
+- With JavaScript off, the control does not render, because it could not do anything. Auto is unaffected.
+- The browser toolbar takes the page background of the active theme through a light and a dark `theme-color`. The head script re-points them, since browsers sample `theme-color` while parsing the head. Safari on macOS samples it once per load, so its tint corrects on the next navigation after a change.
+- The code-block and terminal palette stays dark in both themes, like a real terminal.
 
 ## Color contrast
 
-The palette is documented in CSS custom properties in [`src/styles/tokens.css`](../src/styles/tokens.css). Body text and primary surfaces target WCAG 2.1 AA (4.5:1 for normal text, 3:1 for large text) **in both themes**.
+Body text and primary surfaces target WCAG 2.1 AA (4.5:1 for normal text, 3:1 for large text) **in both themes**.
 
 The [axe sweep](../tests/playwright/a11y.single.spec.ts) renders the key page archetypes once in the light scheme and once in the dark, and axe's `color-contrast` rule measures each text node against the background it renders on, so a token change, a new component, or an opacity that drops a pair under AA fails `mise run browser:e2e`. The code-block and terminal palette is measured the same way in both.
 
 ## What's intentionally not done
 
 - **No accessibility statement page.** This is a personal portfolio; this file is the statement.
-- **No separate high-contrast theme.** Light and dark both clear AA on every measured pair, so a third palette would add a surface to maintain without adding headroom. The explicit `forced-colors: active` rules preserve control boundaries and focus for users who need system-level contrast.
+- **No separate high-contrast theme.** Light and dark both clear AA on every measured pair, so a third palette would add a surface to maintain without adding headroom. Forced colors serves users who need system-level contrast.
 - **No per-theme imagery.** Writeup screenshots keep their original light or dark chrome in both themes. Swapping them would mean two of every image.
 - **No font-size scaler.** Browsers handle zoom and reflow; the layout is responsive down to 320px without horizontal scroll.
 
 ## Validation
 
-Quick checks after layout or component changes:
+Two layers run on every change:
 
-```sh
-mise run check
-mise run browser:e2e
-mise run browser:visual
-# Then in the built HTML:
-# - exactly one <main id="main"> per page
-# - every <img> has an alt attribute
-# - every interactive element renders a visible focus state under keyboard tab
-```
+- `mise run built:html` holds every built page to its structure: one `h1` and no skipped level, unique ids, `alt` on every image, no unprocessed `::directive` text.
+- `mise run browser:e2e` runs an axe-core WCAG A/AA sweep over the key page archetypes ([`a11y.single.spec.ts`](../tests/playwright/a11y.single.spec.ts)) and the functional and layout checks in Chromium, Firefox, and WebKit, on desktop and mobile projects.
 
-Playwright runs the functional accessibility and layout checks in Chromium,
-Firefox, and WebKit desktop and mobile projects; the visual baselines follow
-[AGENTS.md](../AGENTS.md#visual-baselines). Before a large interaction change,
-tab through the home page, a portfolio article, the portfolio listing, and the
-contact form by hand.
+By hand, before a large layout or interaction change ships:
 
-Two layers are machine-enforced on every gate run: structural HTML over every built page
-(unique ids, alt on every image, no unprocessed `::directive` text;
-`mise run built:html`), and an axe-core WCAG A/AA sweep over the key page
-archetypes in a real browser
-([`tests/playwright/a11y.single.spec.ts`](../tests/playwright/a11y.single.spec.ts)).
+- Tab through the home page, a portfolio article, the portfolio listing, and the contact form. Focus is visible at every stop and reaches the header links, the mobile menu, the project cards, the footer's social links, and the form.
+- The VoiceOver rotor lists one page `h1`, then article or section headings in a coherent order.
 
 ## Related docs
 

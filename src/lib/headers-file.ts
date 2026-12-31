@@ -1,5 +1,5 @@
-// public/_headers, read as data: the audits check the built file with it, and the Worker gives its
-// own responses the headers the assets layer adds to every static one.
+// public/_headers, read as data: the Worker gives its own responses the headers the assets layer
+// adds to every static one, and the edge expectations and the docs gate hold theirs to the file.
 
 import { htmlPolicy, reportingEndpoints } from './csp.ts';
 import { cspReportUri } from './site-config.ts';
@@ -7,14 +7,11 @@ import { cspReportUri } from './site-config.ts';
 // Path rules to header lines, in file order. A `!` line (a detach) is kept as written.
 export function parseHeaders(text: string): Map<string, string[]> {
   const rules = new Map<string, string[]>();
-  let current: string[] | null = null;
+  let current: string[] | undefined;
   for (const line of text.split('\n')) {
     if (!line.trim() || line.trimStart().startsWith('#')) continue;
     if (/^\s/.test(line)) current?.push(line.trim());
-    else {
-      current = rules.get(line.trim()) ?? [];
-      rules.set(line.trim(), current);
-    }
+    else current = rules.getOrInsert(line.trim(), []);
   }
   return rules;
 }

@@ -2,9 +2,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { buildOutDir } from '../../src/lib/build-output.ts';
 import { cacheRuleFindings, contactRefusalFindings, cspFindings, inlineHashFindings, staticHeaderFindings } from '../../src/lib/edge-expectations.ts';
-import { SITE_ORIGIN, writeupPath } from '../../src/lib/site-config.ts';
+import { SITE_ORIGIN } from '../../src/lib/site-config.ts';
 import { siteRoot } from '../../src/lib/site-root.ts';
 import { expect, test } from '../playwright/helpers/test.ts';
+import { WRITEUP } from '../playwright/helpers/writeups.ts';
 
 // Every assertion here is against the Cloudflare runtime serving the built
 // output (see tests/playwright.edge.config.ts). The expectations are the functions
@@ -19,15 +20,7 @@ function firstFile(dir: string, matches: (name: string) => boolean): string {
   return `/${dir}/${hit}`;
 }
 
-function firstWriteup(): string {
-  const slug = fs
-    .readdirSync(path.join(dist, 'portfolio'), { withFileTypes: true })
-    .find((entry) => entry.isDirectory() && fs.existsSync(path.join(dist, 'portfolio', entry.name, 'index.html')));
-  if (!slug) throw new Error('the build has no /portfolio/<slug>/ page');
-  return writeupPath(slug.name);
-}
-
-const htmlPaths = ['/', '/contact/', firstWriteup()];
+const htmlPaths = ['/', '/contact/', WRITEUP.path];
 
 for (const pathname of htmlPaths) {
   test(`${pathname} carries the CSP and the static security headers`, async ({ request }) => {
@@ -44,22 +37,10 @@ for (const pathname of htmlPaths) {
   });
 }
 
-test('the policy is the same on every request: nothing is computed per view', async ({ request }) => {
-  const first = (await request.get('/')).headers()['content-security-policy'];
-  const second = (await request.get('/')).headers()['content-security-policy'];
-  expect(first).toBeTruthy();
-  expect(first).toBe(second);
-});
-
-test('the contact page enforces everything but Trusted Types, which it only reports', async ({ request }) => {
-  const contact = (await request.get('/contact/')).headers();
-  const home = (await request.get('/')).headers();
-  expect(contact['content-security-policy']).not.toContain('require-trusted-types-for');
-  expect(contact['content-security-policy-report-only']).toContain("require-trusted-types-for 'script'");
-  expect(home['content-security-policy']).toContain("require-trusted-types-for 'script'");
-  expect(home['content-security-policy-report-only']).toBeUndefined();
-  const withoutTrustedTypes = (policy = '') => policy.replace(/ ?require-trusted-types-for 'script';?/, '');
-  expect(withoutTrustedTypes(contact['content-security-policy'])).toBe(withoutTrustedTypes(home['content-security-policy']));
+test('the contact page and the home page carry one policy, but for Trusted Types', async ({ request }) => {
+  const policy = async (pathname: string) =>
+    (await request.get(pathname)).headers()['content-security-policy']?.replace(/ ?require-trusted-types-for 'script';?/, '');
+  expect(await policy('/contact/')).toBe(await policy('/'));
 });
 
 // Only `runWorkerFirst` in cloudflare.config.ts starts the Worker, so every page
@@ -105,47 +86,21 @@ test('the preview review proxy is absent from a production build', async ({ requ
   expect(response.status()).toBe(404);
 });
 
-test.describe('POST /api/contact', () => {
-  const valid = {
-    name: 'edge suite',
-    email: 'edge-suite@example.com',
-    message: 'Automated pre-deploy probe. No verification token supplied.',
-    sourceUrl: `${SITE_ORIGIN}/contact/`,
-  };
-
-  test('refuses a submission without a Turnstile token before any external call', async ({ request }) => {
-    const response = await request.post('/api/contact', { data: valid });
-    expect(contactRefusalFindings(response.status(), await response.json())).toEqual([]);
+// tests/unit/contact-api.test.ts holds each refusal; this one is the Worker's, on its runtime.
+test('POST /api/contact refuses a submission without a Turnstile token at its own path, with the security headers', async ({ request }) => {
+  const response = await request.post('/api/contact', {
+    data: {
+      name: 'edge suite',
+      email: 'edge-suite@example.com',
+      message: 'Automated pre-deploy probe. No verification token supplied.',
+      sourceUrl: `${SITE_ORIGIN}/contact/`,
+    },
+    maxRedirects: 0,
   });
-
-  test('answers at its own path, with the security headers the assets layer gives a page', async ({ request }) => {
-    const response = await request.post('/api/contact', { data: valid, maxRedirects: 0 });
-    expect(response.status()).toBe(400);
-    expect(staticHeaderFindings(response.headers())).toEqual([]);
-    expect(response.headers()['content-security-policy']).toContain("default-src 'none'");
-    expect(response.headers()['cache-control']).toBe('no-store');
-  });
-
-  test('refuses a body that is not JSON', async ({ request }) => {
-    const response = await request.post('/api/contact', {
-      headers: { 'Content-Type': 'text/plain' },
-      data: 'name=edge',
-    });
-    expect(response.status()).toBe(415);
-  });
-
-  test('refuses malformed JSON', async ({ request }) => {
-    const response = await request.post('/api/contact', {
-      headers: { 'Content-Type': 'application/json' },
-      data: '{"name":',
-    });
-    expect(response.status()).toBe(400);
-  });
-
-  test('refuses fields outside the contract', async ({ request }) => {
-    const response = await request.post('/api/contact', { data: { ...valid, turnstileToken: 'x', admin: true } });
-    expect(response.status()).toBe(400);
-  });
+  expect(contactRefusalFindings(response.status(), await response.json())).toEqual([]);
+  expect(staticHeaderFindings(response.headers())).toEqual([]);
+  expect(response.headers()['content-security-policy']).toContain("default-src 'none'");
+  expect(response.headers()['cache-control']).toBe('no-store');
 });
 
 test('security.txt is served byte-for-byte from the committed, signed file', async ({ request }) => {

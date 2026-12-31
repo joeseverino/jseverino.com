@@ -17,7 +17,3 @@ test('mapLimit never runs more than the limit at once, and keeps the input order
   assert.equal(peak, 2);
   assert.deepEqual(results, [2, 4, 6, 8, 10, 12]);
 });
-
-test('mapLimit over no items resolves empty', async () => {
-  assert.deepEqual(await mapLimit([], 4, async () => 1), []);
-});

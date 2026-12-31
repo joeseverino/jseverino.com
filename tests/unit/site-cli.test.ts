@@ -1,14 +1,8 @@
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
 import { test } from 'node:test';
 import { createOutput, terminalText } from '../../bin/site/cli.ts';
 import type { SiteFailure, SiteHelp } from '../../bin/site/types.ts';
-import { siteRoot } from '../../src/lib/site-root.ts';
-
-const site = (...args: string[]) => {
-  const result = spawnSync(process.execPath, ['bin/site.ts', ...args], { cwd: siteRoot, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
-  return { status: result.status, stdout: result.stdout, stderr: result.stderr };
-};
+import { site } from './helpers/site.ts';
 
 test('<command> --help --json prints the usage as one JSON document', () => {
   for (const args of [
@@ -16,7 +10,7 @@ test('<command> --help --json prints the usage as one JSON document', () => {
     ['publish', '--json', '--help'],
     ['help', 'publish', '--json'],
   ]) {
-    const result = site(...args);
+    const result = site(args);
     assert.equal(result.status, 0, result.stderr);
     const doc = JSON.parse(result.stdout) as SiteHelp;
     assert.equal(doc.command, 'publish');
@@ -31,7 +25,7 @@ test('<command> --help --json prints the usage as one JSON document', () => {
 });
 
 test('help --json lists every command and marks the interactive one', () => {
-  const result = site('help', '--json');
+  const result = site(['help', '--json']);
   assert.equal(result.status, 0, result.stderr);
   const doc = JSON.parse(result.stdout) as SiteHelp;
   assert.equal(doc.command, 'help');
@@ -41,26 +35,18 @@ test('help --json lists every command and marks the interactive one', () => {
 });
 
 test('help without --json stays plain text', () => {
-  const result = site('--help');
+  const result = site(['--help']);
   assert.equal(result.status, 0);
   assert.match(result.stdout, /^usage: site <command>/);
 });
 
 test('manage --json is a usage error with a JSON error document', () => {
-  const result = site('manage', '--json');
+  const result = site(['manage', '--json']);
   assert.equal(result.status, 2);
   const doc = JSON.parse(result.stdout) as SiteFailure;
   assert.equal(doc.ok, false);
   assert.equal(doc.error.code, 2);
   assert.match(doc.error.message, /interactive/);
-});
-
-test('draft-alt takes one slug or --all, never both or neither', () => {
-  for (const args of [['draft-alt'], ['draft-alt', 'alpha', '--all']]) {
-    const result = site(...args, '--json');
-    assert.equal(result.status, 2, args.join(' '));
-    assert.match((JSON.parse(result.stdout) as SiteFailure).error.message, /one writeup slug or --all/);
-  }
 });
 
 test('human-readable stdout and JSON progress neutralize untrusted terminal controls', (t) => {

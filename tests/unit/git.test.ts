@@ -1,13 +1,10 @@
 import assert from 'node:assert/strict';
-import { after, test } from 'node:test';
+import { test } from 'node:test';
 import { git, gitAsync } from '../../bin/lib/git.ts';
-import { scratchDirs } from './helpers/fs.ts';
-
-const scratch = scratchDirs('git-');
-after(scratch.cleanup);
+import { tempDir } from './helpers/fs.ts';
 
 function checkout(): string {
-  const root = scratch.make();
+  const root = tempDir('git-');
   git(root, 'init', '--quiet');
   return root;
 }

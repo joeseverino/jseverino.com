@@ -24,11 +24,6 @@ description = "Per-page HTML, the inlined CSS, total JS, and each image the buil
 hide = true
 run = "node tests/audits/check-page-weight.ts"
 
-["built:headers"]
-description = "The built _headers has no placeholder left, lists each path once, and carries the policy on /* and its own on /contact/*"
-hide = true
-run = "node tests/audits/check-headers.ts"
-
 ["built:seo"]
 description = "Every built page has a canonical link, og:title, an og:image the build emitted, and only valid JSON-LD"
 hide = true

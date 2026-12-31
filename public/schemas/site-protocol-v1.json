@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://jseverino.com/schemas/site-protocol-v1.json",
   "title": "site CLI protocol, version 1",
-  "description": "The one JSON document `site <command> --json` prints on stdout, and the plan `site apply-plan` reads. A command may add fields within a version; removing or retyping one is a new version. The envelope is fixed; each command's own fields are described by its type in bin/site/types.ts.",
+  "description": "The one JSON document `site <command> --json` prints on stdout, and the plan `site apply-plan` reads. A command may add fields within a version, and a command may be added or removed; removing or retyping a field is a new version. The envelope is fixed; each command's own fields are described by its type in bin/site/types.ts.",
   "oneOf": [
     {
       "$ref": "#/$defs/success"
@@ -29,8 +29,6 @@
         "status",
         "featured",
         "tech",
-        "seo",
-        "draft-alt",
         "writeups",
         "dashboard",
         "tag",
@@ -40,7 +38,6 @@
         "link",
         "contract",
         "render",
-        "contact",
         "csp",
         "manage"
       ]
@@ -190,8 +187,6 @@
             "status",
             "featured",
             "tech",
-            "seo",
-            "draft-alt",
             "writeups",
             "dashboard",
             "tag",
@@ -201,7 +196,6 @@
             "link",
             "contract",
             "render",
-            "contact",
             "csp",
             "manage",
             "help"

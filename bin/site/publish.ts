@@ -101,11 +101,7 @@ function prBody(diff: ContentDiff, { origin = SITE_ORIGIN } = {}): string {
     ] satisfies [string, string[]][]
   ).filter(([, lines]) => lines.length > 0);
 
-  const byFolder = new Map<string, number>();
-  for (const file of diff.generated.paths) {
-    const folder = file.split('/').slice(0, 4).join('/');
-    byFolder.set(folder, (byFolder.get(folder) ?? 0) + 1);
-  }
+  const byFolder = Map.groupBy(diff.generated.paths, (file) => file.split('/').slice(0, 4).join('/'));
 
   return [
     '## Content',
@@ -117,7 +113,7 @@ function prBody(diff: ContentDiff, { origin = SITE_ORIGIN } = {}): string {
       ? [
           `<details><summary>${diff.generated.count} generated files (image masters)</summary>`,
           '',
-          ...[...byFolder].map(([folder, count]) => `- \`${folder}\`: ${count}`),
+          ...[...byFolder].map(([folder, files]) => `- \`${folder}\`: ${files.length}`),
           '',
           '</details>',
           '',

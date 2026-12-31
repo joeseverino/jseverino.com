@@ -4,8 +4,7 @@
   // An entry's exports count too: a script's export with no importer is dead like any other.
   "includeEntryExports": true,
   "entry": [
-    // The operator's scripts: mise tasks run them, and bin/site/local.ts
-    // spawns draft-cover-alt.ts and seo-preview.ts by path.
+    // The operator's scripts, which mise tasks run by path.
     "bin/*.ts",
     // The audits each gate under mise-tasks/ runs; knip's mise plugin reads
     // only the tasks in mise.toml.
@@ -23,13 +22,12 @@
     "config": ["tests/playwright*.config.ts"]
   },
   "ignoreDependencies": [
-    // Command-line tools the gates under mise-tasks/ run: astro check
-    // (checks:astro), tsc (checks:types), html-validate (built:html), jscpd
-    // (checks:duplication).
-    "@astrojs/check",
-    "@typescript/native",
+    // Command-line tools the gates under mise-tasks/ run: html-validate
+    // (built:html), jscpd (checks:duplication).
     "html-validate",
-    "jscpd"
+    "jscpd",
+    // The runtime cf and the adapter install, whose own copy checks:repo-policy reads.
+    "workerd"
   ],
   "ignoreBinaries": [
     // tests/unit/link-check-workflow.test.ts runs mise itself, which no npm

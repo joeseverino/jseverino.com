@@ -1,20 +1,12 @@
 // Instance identity, dependency-free so the site and bin/ scripts can both import it.
-export interface SiteIdentity {
-  domain: string;
-  owner: string;
-  github: string;
-  // The Worker's name, which cloudflare.config.ts deploys.
-  worker: string;
-  focus: readonly string[];
-}
-
-export const SITE: SiteIdentity = {
+export const SITE = {
   domain: 'jseverino.com',
   owner: 'Joe Severino',
   github: 'joeseverino',
+  // The Worker's name, which cloudflare.config.ts deploys.
   worker: 'jseverino',
   focus: ['Cybersecurity', 'Networking', 'AI'],
-};
+} as const;
 
 export const SITE_ORIGIN = `https://${SITE.domain}`;
 // Where browsers send CSP violation reports: src/pages/api/csp-report.ts.

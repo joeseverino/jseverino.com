@@ -4,6 +4,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { htmlPolicy, reportingEndpoints, scanInline, trustedTypesReportOnly } from '../src/lib/csp.ts';
+import { filesUnder } from '../src/lib/files-under.ts';
 import { cspReportUri } from '../src/lib/site-config.ts';
 
 // Cloudflare ignores a _headers line past this length.
@@ -23,7 +24,7 @@ export async function buildCsp(distDir: string, templateFile: string): Promise<{
   }
   const template = fs.readFileSync(templateFile, 'utf8');
 
-  const files = fs.readdirSync(distDir, { recursive: true, encoding: 'utf8' }).filter((file) => file.endsWith('.html'));
+  const files = filesUnder(distDir).filter((file) => file.endsWith('.html'));
   const scans = await Promise.all(files.map(async (file) => ({ file, scan: await scanInline(fs.readFileSync(path.join(distDir, file), 'utf8')) })));
 
   const problems = scans.flatMap(({ file, scan }) => scan.problems.map((problem) => `${file}: ${problem}`));

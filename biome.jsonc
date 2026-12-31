@@ -12,9 +12,6 @@
       "!src/data/github-repos.json",
       "!src/data/package-registry.json",
       "!contracts/contact.openapi.json",
-      "!public/embed/bundle.css",
-      // mise writes each locked tool's dependency graph beside mise.lock.
-      "!.mise/locks",
       // Prose: the docs keep their hand-set tables, and mise writes the task list
       // in docs/Commands.md (checks:docs-sync).
       "!**/*.md"
@@ -79,8 +76,8 @@
     },
     {
       // An .astro file's template uses its frontmatter bindings, which Biome's
-      // experimental Astro support reports as unused, and `astro check`
-      // (checks:astro) owns its types and markup. Biome holds its TypeScript to
+      // experimental Astro support reports as unused, and tsc (checks:types)
+      // owns its types and markup. Biome holds its TypeScript to
       // the two type-escape rules and the complexity bound the top level sets.
       "includes": ["**/*.astro"],
       "formatter": { "enabled": false },
@@ -98,7 +95,10 @@
               "level": "error",
               "options": { "paths": { "@playwright/test": "Import test and expect from tests/playwright/helpers/test.ts." } }
             }
-          }
+          },
+          // A locator names the element it means, so a new match on the page never changes
+          // which one a test acts on.
+          "nursery": { "noPlaywrightNthMethods": "error" }
         }
       }
     }

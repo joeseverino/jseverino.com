@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { after, describe, test } from 'node:test';
+import { describe, test } from 'node:test';
 import { API_BASE } from '../../bin/lib/github.ts';
 import { type CommentInput, commentBody, MARKER, main, type WorkflowRun } from '../../bin/pr-comment.ts';
-import { scratchDirs } from './helpers/fs.ts';
+import { tempDir } from './helpers/fs.ts';
 
 const REPO = 'example/site';
 const SHA = '0123456789abcdef0123456789abcdef01234567';
@@ -75,15 +75,13 @@ describe('main', () => {
     state: string;
     head: { sha: string; repo: { full_name: string } | null };
   }
-  const scratch = scratchDirs('pr-comment-');
-  after(scratch.cleanup);
   const ours: Pull = { number: 7, state: 'open', head: { sha: SHA, repo: { full_name: REPO } } };
 
   // workflow_run.repository is the minimal repository; default_branch is only on the top-level one.
   const event = { workflow_run: { ...run, repository: { full_name: REPO } }, repository: { full_name: REPO, default_branch: 'main' } };
 
   function setup(pulls: Pull[], comments: { id: number; body: string }[]) {
-    const dir = scratch.make();
+    const dir = tempDir('pr-comment-');
     const eventPath = path.join(dir, 'event.json');
     fs.writeFileSync(eventPath, JSON.stringify(event));
     fs.writeFileSync(path.join(dir, 'summary-e2e.md'), '## Cross-browser suite\n\nok');
@@ -101,10 +99,10 @@ describe('main', () => {
       assert.ok(url.startsWith(API_BASE), url);
       if (init.method !== 'GET') {
         writes.push({ method: String(init.method), path: pathname, body: JSON.parse(String(init.body)) });
-        return new Response('{}', { status: 200 });
+        return Response.json({});
       }
       assert.ok(pathname in routes, `unexpected GET ${pathname}`);
-      return new Response(JSON.stringify(routes[pathname]), { status: 200 });
+      return Response.json(routes[pathname]);
     };
     const lines: string[] = [];
     const go = () =>

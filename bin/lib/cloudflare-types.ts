@@ -68,6 +68,7 @@ export interface DesiredState {
   $schema?: string;
   zone: string;
   owner: string;
+  hosts: string[];
   settings: ZoneSettings;
   hsts: Hsts;
   dnssec: 'active' | 'disabled';
@@ -110,6 +111,7 @@ export interface Rule {
   expression?: string;
   action?: string;
   enabled?: boolean;
+  action_parameters?: { phases: string[] };
   ratelimit?: {
     characteristics: string[];
     period: number;

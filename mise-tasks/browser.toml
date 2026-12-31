@@ -5,7 +5,7 @@
 
 ["browser:e2e"]
 extends = "heavy"
-description = "The functional Playwright specs pass across Chromium, Firefox, and WebKit"
+description = "The functional Playwright specs pass across Chromium, Firefox, and WebKit; arguments go to Playwright (`--ui` opens its runner)"
 hide = true
 timeout = "15m"
 depends = ["build:browser"]

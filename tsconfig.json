@@ -1,10 +1,10 @@
 {
   "extends": "astro/tsconfigs/strict",
   "compilerOptions": {
-    "target": "ES2025",
+    "target": "ES2026",
     "module": "nodenext",
     "moduleResolution": "nodenext",
-    "lib": ["ES2025", "ESNext.Temporal", "DOM"],
+    "lib": ["ES2026", "ESNext.Temporal", "DOM"],
     "types": ["node"],
     "allowJs": false,
     "noUncheckedIndexedAccess": true,
@@ -13,14 +13,11 @@
     "exactOptionalPropertyTypes": true,
     "noImplicitOverride": true,
     "noFallthroughCasesInSwitch": true,
-    "erasableSyntaxOnly": true,
-    "paths": {
-      "@components/*": ["./src/components/*"],
-      "@layouts/*": ["./src/layouts/*"],
-      "@lib/*": ["./src/lib/*"],
-      "@styles/*": ["./src/styles/*"]
-    }
+    "erasableSyntaxOnly": true
   },
+  // tsc type-checks .astro files through Astro's content mapper; a mapper runs code from
+  // node_modules, so the command needs --runExternalCode.
+  "contentMappers": [{ "package": "@astrojs/ts-content-mapper", "extensions": [".astro"] }],
   // The Worker's entry points and its runtime types compile in src/tsconfig.worker.json.
   "exclude": ["dist", "node_modules", "public", "src/pages/api", "src/integrations/sitedrift-route.ts"]
 }

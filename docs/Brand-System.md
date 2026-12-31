@@ -71,9 +71,8 @@ upstream contract:
   `src/styles/tokens.css`. `mise run sync:tokens --check` performs the same
   projection without writing and fails on drift. Each projection embeds the upstream token
   SHA-256 digest for provenance.
-- `bin/make-icons.ts`, `bin/make-og-image.ts`, and `bin/make-github-social.ts`
-  import `markSvg` / `renderCard` from `branding-engine` and pass it the
-  synced `BRAND`. The engine is generic; the tokens supply the color.
+- `bin/make-icons.ts` and `bin/make-card.ts` import `markSvg` and `renderCard`
+  from `branding-engine` and pass them the synced brand. The engine is generic; the tokens supply the color.
 - The generated assets in `public/assets/` are committed. `mise run checks:contracts`
   runs `make:icons --check`, which fails when the vector marks (`favicon.svg`,
   `mark.svg`, `wordmark-caps.svg`) differ from what the engine renders. To restyle the brand,
@@ -148,8 +147,8 @@ The assembly is owned once so an embedder does not re-derive it:
   which the document renderer
   ([`bin/site/preview-document.ts`](../bin/site/preview-document.ts)) adds with the
   font as a data URL when it styles a rendered writeup with `base.css`.
-  [`bin/make-embed-bundle.ts`](../bin/make-embed-bundle.ts) builds
-  `public/embed/bundle.css` with esbuild, which inlines the font `tokens.css`
+  [`bin/build-embed.ts`](../bin/build-embed.ts) writes `embed/bundle.css` into
+  each production build with esbuild, which inlines the font `tokens.css`
   declares as a data URL.
 
 ## Related docs

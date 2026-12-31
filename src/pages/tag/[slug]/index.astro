@@ -1,9 +1,9 @@
 ---
-import BaseLayout from '@layouts/BaseLayout.astro';
-import { tagPath, writeupPath } from '@lib/site-config.ts';
-import PageHero from '@components/PageHero.astro';
-import ProjectCard from '@components/ProjectCard.astro';
-import { getAllTags, getWriteups, projectCount } from '@lib/content.ts';
+import BaseLayout from '#layouts/BaseLayout.astro';
+import { tagPath, writeupPath } from '#lib/site-config.ts';
+import PageHero from '#components/PageHero.astro';
+import ProjectCard from '#components/ProjectCard.astro';
+import { getAllTags, getWriteups, projectCount } from '#lib/content.ts';
 
 export async function getStaticPaths() {
   return (await getAllTags()).map((tag) => ({
