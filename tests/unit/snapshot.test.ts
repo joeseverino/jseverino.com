@@ -6,9 +6,9 @@ import { pathToFileURL } from 'node:url';
 import { fromRoot } from '../../src/lib/site-root.ts';
 
 // The content root is fixed when the module loads, so each reading runs in its own process.
-function snapshotIn(contentRoot: string): { writeups: string[]; pages: string[] } {
+function snapshotIn(contentRoot: string): string[] {
   const module = pathToFileURL(fromRoot('src/lib/snapshot.ts')).href;
-  const script = `const m = await import(${JSON.stringify(module)}); console.log(JSON.stringify({ writeups: m.snapshotWriteups().map((w) => w.slug), pages: m.snapshotPageSlugs() }));`;
+  const script = `const m = await import(${JSON.stringify(module)}); console.log(JSON.stringify(m.snapshotWriteups().map((w) => w.slug)));`;
   const result = spawnSync(process.execPath, ['--input-type=module', '--eval', script], {
     cwd: fromRoot('tests'),
     env: { ...process.env, SITE_CONTENT_ROOT: contentRoot },
@@ -18,15 +18,8 @@ function snapshotIn(contentRoot: string): { writeups: string[]; pages: string[] 
   return JSON.parse(result.stdout);
 }
 
-const documents = (dir: string): string[] =>
-  fs
-    .readdirSync(fromRoot(dir))
-    .filter((name) => fs.existsSync(fromRoot(dir, name, 'index.mdx')))
-    .sort();
-
 test('the snapshot reads the content root the build reads, from any working directory', () => {
-  assert.deepEqual(snapshotIn('tests/fixtures/content'), {
-    writeups: documents('tests/fixtures/content/writeups'),
-    pages: documents('tests/fixtures/content/pages'),
-  });
+  const writeups = 'tests/fixtures/content/writeups';
+  const slugs = fs.readdirSync(fromRoot(writeups)).filter((name) => fs.existsSync(fromRoot(writeups, name, 'index.mdx')));
+  assert.deepEqual(snapshotIn('tests/fixtures/content'), slugs.sort());
 });

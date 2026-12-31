@@ -12,20 +12,15 @@ export interface SnapshotWriteup extends ParsedFrontmatter {
 }
 
 export const DOCUMENT_FILE = 'index.mdx';
-const content = path.resolve(siteRoot, contentRoot);
-
-const documentSlugs = (dir: string): string[] =>
-  fs
-    .globSync(`*/${DOCUMENT_FILE}`, { cwd: dir })
-    .map((file) => path.dirname(file))
-    .sort();
 
 export function snapshotWriteups(): SnapshotWriteup[] {
-  const dir = path.join(content, 'writeups');
-  return documentSlugs(dir).map((slug) => {
-    const source = fs.readFileSync(path.join(dir, slug, DOCUMENT_FILE), 'utf8');
-    return { slug, source, ...parseFrontmatter(source) };
-  });
+  const dir = path.resolve(siteRoot, contentRoot, 'writeups');
+  return fs
+    .globSync(`*/${DOCUMENT_FILE}`, { cwd: dir })
+    .map((file) => path.dirname(file))
+    .sort()
+    .map((slug) => {
+      const source = fs.readFileSync(path.join(dir, slug, DOCUMENT_FILE), 'utf8');
+      return { slug, source, ...parseFrontmatter(source) };
+    });
 }
-
-export const snapshotPageSlugs = (): string[] => documentSlugs(path.join(content, 'pages'));

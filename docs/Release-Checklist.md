@@ -146,8 +146,6 @@ and the contact page:
   could affect rendering, headers, assets, or SEO.
 - Google Search Console URL inspection uses the intended canonical URL.
 - Rich Results Test detects Article or WebSite structured data where expected.
-- `mise run site seo <url|path|slug>`, on a local build, shows the title,
-  description, canonical URL and Open Graph image intended for the page.
 - The sitedrift SEO panel on the final preview reports only understood,
   intentional DEV/LIVE differences.
 - After an interaction or layout change, the

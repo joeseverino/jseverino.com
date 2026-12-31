@@ -69,7 +69,7 @@ Covers and body images render with their intrinsic `width` and `height` ([`Image
 
 ### Cover alt text
 
-Vault writeups carry a `cover_alt` frontmatter field that describes the *actual* image. [`src/lib/content.ts`](../src/lib/content.ts) surfaces it as `writeup.heroAlt`, the `<img alt>` for `ProjectCard` and the article hero `<figure>`. An empty `cover_alt` falls back to the title, which repeats the card's heading, so `site draft-alt <slug>` drafts one from the cover image.
+Vault writeups carry a `cover_alt` frontmatter field that describes the *actual* image. [`src/lib/content.ts`](../src/lib/content.ts) surfaces it as `writeup.heroAlt`, the `<img alt>` for `ProjectCard` and the article hero `<figure>`. An empty `cover_alt` falls back to the title, which repeats the card's heading.
 
 ## Discovery files
 

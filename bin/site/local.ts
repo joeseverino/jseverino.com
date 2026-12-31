@@ -1,4 +1,4 @@
-// Repo-side commands: the dev server, status, and thin fronts for existing repo scripts.
+// Repo-side commands: the dev server, status, and the live check of one writeup.
 import fs from 'node:fs';
 import path from 'node:path';
 import { buildOutDir, resolveBuiltDir } from '../../src/lib/build-output.ts';
@@ -8,10 +8,10 @@ import { draftsOverlay } from '../lib/cache.ts';
 import { vaultRoot, WRITEUPS_FOLDER } from '../lib/local-paths.ts';
 import { INSTALL_PACKAGES, lockfileDrift, preflight } from '../lib/preflight.ts';
 import { BUILD_TIMEOUT_MS, run, SYNC_TIMEOUT_MS } from '../lib/run.ts';
-import { assertSlug, EXIT, type Output, requireReady, runScript, SiteError } from './cli.ts';
+import { assertSlug, type Output, requireReady, runScript, SiteError } from './cli.ts';
 import { servingDevServer } from './dev-server.ts';
 import { repoState } from './git.ts';
-import type { DevResult, DraftAltResult, PullRequestRef, ScriptRun, SeoResult, StatusResult, VerifyResult } from './types.ts';
+import type { DevResult, PullRequestRef, StatusResult, VerifyResult } from './types.ts';
 
 export interface DevOptions {
   drafts: boolean;
@@ -94,38 +94,9 @@ export async function status({ out, root = siteRoot }: { out: Output; root?: str
   };
 }
 
-async function front(script: string, args: string[], { out, what }: { out: Output; what: string }): Promise<ScriptRun> {
-  const result = await runScript(script, args, { out, timeout: BUILD_TIMEOUT_MS });
-  if (!result.ok) throw new SiteError(`${what} failed`, { result });
-  return result;
-}
-
 export async function verify({ slug: requested, origin, out }: { slug: string; origin?: string; out: Output }): Promise<VerifyResult> {
   const slug = assertSlug(requested);
-  const result = await front('bin/deploy-verify.ts', ['--slug', slug, ...(origin ? ['--origin', origin] : [])], { out, what: `live verification of ${slug}` });
-  return { slug, ...result, next: `site seo ${slug}` };
-}
-
-export async function seo({ page, result: resultOnly, out }: { page: string; result: boolean; out: Output }): Promise<SeoResult> {
-  if (!page) throw new SiteError('a page is required', { code: EXIT.usage, fix: 'site seo --help' });
-  const result = await front('bin/seo-preview.ts', [...(resultOnly ? ['--result'] : []), page], { out, what: 'seo preview' });
-  return { page, ...result, next: null };
-}
-
-export async function draftAlt({
-  slug: requested,
-  all,
-  apply,
-  out,
-}: {
-  slug: string | undefined;
-  all: boolean;
-  apply: boolean;
-  out: Output;
-}): Promise<DraftAltResult> {
-  if (all === (requested !== undefined)) throw new SiteError('pass one writeup slug or --all', { code: EXIT.usage, fix: 'site draft-alt --help' });
-  const slug = all ? null : assertSlug(requested);
-  const result = await front('bin/draft-cover-alt.ts', [slug ?? '--all', ...(apply ? ['--apply'] : [])], { out, what: 'cover_alt draft' });
-  const target = slug ?? '--all';
-  return { slug, all, applied: apply, ...result, next: apply ? `site validate${slug ? ` ${slug}` : ''} --draft` : `site draft-alt ${target} --apply` };
+  const result = await runScript('bin/deploy-verify.ts', ['--slug', slug, ...(origin ? ['--origin', origin] : [])], { out, timeout: BUILD_TIMEOUT_MS });
+  if (!result.ok) throw new SiteError(`live verification of ${slug} failed`, { result });
+  return { slug, ...result, next: null };
 }

@@ -164,22 +164,6 @@ const COMMANDS: { [C in CommandName]: Command<CommandResults[C]> } = {
     args: ['query?'],
     run: async ({ values, out }) => (await authoring()).tech({ ...values, out }),
   }),
-  seo: define({
-    summary: "Preview a built page's search snippet and metadata",
-    usage: 'site seo <page> [--result]',
-    help: 'Page: a URL, path, page slug, or writeup slug. Reads the last build (mise run build).',
-    options: { result: flag },
-    args: ['page'],
-    run: async ({ values, out }) => (await local()).seo({ ...values, out }),
-  }),
-  'draft-alt': define({
-    summary: "Draft a writeup's cover_alt from its cover image (Claude API)",
-    usage: 'site draft-alt <slug>|--all [--apply]',
-    help: 'Needs ANTHROPIC_API_KEY. --all drafts for every published writeup missing cover_alt. --apply writes each draft to its cover_alt.',
-    options: { all: flag, apply: flag },
-    args: ['slug?'],
-    run: async ({ values, out }) => (await local()).draftAlt({ ...values, out }),
-  }),
   writeups: define({
     summary: "List the vault's writeups with publish and featured state",
     usage: 'site writeups [--filter all|published|draft|featured]',
@@ -254,13 +238,6 @@ const COMMANDS: { [C in CommandName]: Command<CommandResults[C]> } = {
     args: ['slug'],
     options: { document: flag },
     run: async ({ values, out }) => (await import('./site/render.ts')).render({ ...values, out }),
-  }),
-  contact: define({
-    summary: 'Recent contact form submissions from D1 (redacted unless --pii)',
-    usage: 'site contact [--limit <n>] [--pii]',
-    help: 'Needs CLOUDFLARE_API_TOKEN (Account · D1 · Read) and CLOUDFLARE_ACCOUNT_ID (op run). --pii returns full names, emails, and messages and is written to the audit log.',
-    options: { limit: { type: 'string' }, pii: flag },
-    run: async ({ values, out }) => (await siteOps()).contact({ ...values, out }),
   }),
   csp: define({
     summary: 'CSP violation reports from D1: recent rows, or counts by directive',

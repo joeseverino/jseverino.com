@@ -21,7 +21,7 @@ interface Step {
   next: string | null;
 }
 
-// A repo script fronted by a command: streamed for people, captured under --json.
+// A repo script a command runs: streamed for people, captured under --json.
 export interface ScriptRun {
   ok: boolean;
   exitCode: number;
@@ -92,6 +92,7 @@ export interface LandResult extends Step {
 
 export interface VerifyResult extends Step, ScriptRun {
   slug: string;
+  next: null;
 }
 
 export interface PullRequestRef {
@@ -133,18 +134,6 @@ export interface TechResult extends Step {
   next: null;
 }
 
-export interface SeoResult extends Step, ScriptRun {
-  page: string;
-  next: null;
-}
-
-export interface DraftAltResult extends Step, ScriptRun {
-  // null under --all: every published writeup missing cover_alt.
-  slug: string | null;
-  all: boolean;
-  applied: boolean;
-}
-
 export type WriteupsResult = Step & WriteupListing & { next: null };
 export type DashboardResult = Step & WriteupDashboard & { next: null };
 export type TagResult = Step & TagUsage & { next: null };
@@ -160,7 +149,6 @@ export interface RenderResult extends Step {
 }
 
 export type ContractResult = Step & ReturnType<typeof writeupContract> & { next: null };
-export type ContactResult = Step & PiiRows & { next: null };
 export type CspResult = Step & (({ mode: 'count' } & CspCounts) | ({ mode: 'list' } & PiiRows)) & { next: null };
 
 // Each command's own fields.
@@ -174,8 +162,6 @@ export interface CommandResults {
   status: StatusResult;
   featured: FeaturedResult;
   tech: TechResult;
-  seo: SeoResult;
-  'draft-alt': DraftAltResult;
   writeups: WriteupsResult;
   dashboard: DashboardResult;
   tag: TagResult;
@@ -185,7 +171,6 @@ export interface CommandResults {
   link: LinkCommandResult;
   contract: ContractResult;
   render: RenderResult;
-  contact: ContactResult;
   csp: CspResult;
   // Interactive: it exits from inside the TUI and never prints a result.
   manage: never;

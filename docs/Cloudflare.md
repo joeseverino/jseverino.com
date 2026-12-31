@@ -324,7 +324,7 @@ adds the entrypoint at build time.
 
 The D1 binding carries no ID: at deploy, `cf` looks the database up by name in
 the account and binds it, so the public file holds no account
-resource ID. `site contact` and `site csp` read the same name from there. The
+resource ID. `site csp` reads the same name from there. The
 database holds two tables, `contact_submissions` and `csp_reports`, described
 in [Security](./Security.md#d1-schema). Their schema is
 [`cloudflare/d1.sql`](../cloudflare/d1.sql); every statement is

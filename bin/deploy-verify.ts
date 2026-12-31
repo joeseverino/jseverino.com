@@ -30,7 +30,6 @@ import { cli, exitWith, flag } from './lib/args.ts';
 import { git } from './lib/git.ts';
 import { awaitChecks, commitVerification, openCodeScanningAlerts, passed, requiredContexts } from './lib/github.ts';
 import { mapLimit } from './lib/map-limit.ts';
-import { routeFile } from './lib/routes.ts';
 import { spawnResult } from './lib/run.ts';
 import { annotate, createReport, endGroup, group, status } from './lib/step-summary.ts';
 
@@ -78,39 +77,34 @@ function assertClean(findings: readonly string[], context: string): void {
 }
 
 async function waitForChecks(sha: string): Promise<string> {
-  const deadline = Date.now() + 15 * 60_000;
   const started = Date.now();
-  let lastReport = '';
+  const elapsed = () => `${Math.round((Date.now() - started) / 1000)}s`;
 
   group(`remote      waiting for the required checks and the ${DEPLOY_CHECK} check`);
   try {
-    return await pollChecks(sha, deadline, started, (report) => {
-      // Log only when the pending set changes.
-      if (report === lastReport) return;
-      lastReport = report;
-      status('remote', `${report} (${Math.round((Date.now() - started) / 1000)}s)`);
+    const names = await requiredChecks();
+    let waiting = names;
+    let lastReport = '';
+    const checks = await awaitChecks(repository, sha, names, {
+      deadline: started + 15 * 60_000,
+      onPending: ({ missing, pending }) => {
+        waiting = [...new Set([...missing, ...pending])];
+        const report = `waiting${missing.length ? `; not yet reported: ${missing.join(', ')}` : ''}${pending.length ? `; still running: ${pending.join(', ')}` : ''}`;
+        // Log only when the pending set changes.
+        if (report === lastReport) return;
+        lastReport = report;
+        status('remote', `${report} (${elapsed()})`);
+      },
     });
+    if (!checks) throw new Error(`timed out waiting for ${waiting.join(', ')}; rerun deploy:verify once they complete`);
+    const failed = checks.filter((check) => check.status === 'completed' && !passed(check));
+    if (failed.length > 0) {
+      throw new Error(`remote checks failed: ${failed.map((check) => `${check.name}=${check.conclusion}`).join(', ')}`);
+    }
+    return `${names.length} required checks passed after ${elapsed()}`;
   } finally {
     endGroup();
   }
-}
-
-async function pollChecks(sha: string, deadline: number, started: number, report: (line: string) => void): Promise<string> {
-  const names = await requiredChecks();
-  let waiting = names;
-  const checks = await awaitChecks(repository, sha, names, {
-    deadline,
-    onPending: ({ missing, pending }) => {
-      waiting = [...new Set([...missing, ...pending])];
-      report(`waiting${missing.length ? `; not yet reported: ${missing.join(', ')}` : ''}${pending.length ? `; still running: ${pending.join(', ')}` : ''}`);
-    },
-  });
-  if (!checks) throw new Error(`timed out waiting for ${waiting.join(', ')}; rerun deploy:verify once they complete`);
-  const failed = checks.filter((check) => check.status === 'completed' && !passed(check));
-  if (failed.length > 0) {
-    throw new Error(`remote checks failed: ${failed.map((check) => `${check.name}=${check.conclusion}`).join(', ')}`);
-  }
-  return `${names.length} required checks passed after ${Math.round((Date.now() - started) / 1000)}s`;
 }
 
 async function verifyHeaders({ origin, deployment }: Target, pathname: string): Promise<void> {
@@ -198,6 +192,9 @@ async function verifyNotFound({ origin }: Target): Promise<string> {
   return 'unknown route returns a real 404; a miss under /assets/ carries the policy and security headers';
 }
 
+// A directory's page is its index.html; a path naming a file (/404.html) is that file.
+const distFile = (pathname: string): string => `${pathname.slice(1)}${pathname.endsWith('/') ? 'index.html' : ''}`;
+
 // The dist branch holds the HTML the build produced; the site must serve the same bytes.
 // A push to main publishes it a few minutes after the deploy, so a mismatch is retried.
 async function verifyDist(target: Target, urls: readonly string[]): Promise<string> {
@@ -207,7 +204,7 @@ async function verifyDist(target: Target, urls: readonly string[]): Promise<stri
     const stale: string[] = [];
     for (const url of urls) {
       const { pathname } = new URL(url);
-      const published = spawnResult('git', ['show', `FETCH_HEAD:${routeFile(pathname)}`], { cwd: siteRoot });
+      const published = spawnResult('git', ['show', `FETCH_HEAD:${distFile(pathname)}`], { cwd: siteRoot });
       if (published.code !== 0 || published.stdout !== (await (await fetchChecked(onTarget(target, url))).text())) stale.push(pathname);
     }
     if (stale.length === 0) {
