@@ -1,5 +1,5 @@
-// public/_headers, read as data: the audits check the built file with it, and the Worker gives its
-// own responses the headers the assets layer adds to every static one.
+// public/_headers, read as data: the Worker gives its own responses the headers the assets layer
+// adds to every static one, and the edge expectations and the docs gate hold theirs to the file.
 
 import { htmlPolicy, reportingEndpoints } from './csp.ts';
 import { cspReportUri } from './site-config.ts';

@@ -1,21 +1,11 @@
-# The toolchain, the environment, the entry points and the tools.
+# The toolchain, the environment, the entry points and the tools. docs/Development.md
+# explains the tasks.
 #
-#   mise run <task>      first installs the npm packages when package.json or
-#                        package-lock.json changed ([deps.npm]), then the task
-#   mise tasks --hidden  every gate too, each with what its pass guarantees
-#
-# A gate is a task named <job>:<gate>, declared in its job's file under
-# mise-tasks/ (mise-tasks/checks.toml for checks:*). checks:* run before a
-# build, built:* against the build in .cloudflare/output/, browser:* in a browser.
-# Each aggregate runs its job by glob (`mise run -c 'checks:*'`), so a gate
-# added there runs locally and in CI with no second list to edit. Every gate is
-# `hide = true`: the glob and `mise run <gate>` still reach it. `-c` keeps going
-# past a failure and names every gate that failed. Under `-c` a task whose
-# dependency failed still starts, so no built:* gate depends on the build: the
-# aggregates run the build first and the built:* gates only after it succeeded.
-# No gate declares `sources`: a verdict also turns on the environment and on
-# files no list would name. Commands that run in sequence are a `run` array; a
-# body that branches or keeps a status is a file under mise-tasks/.
+# A gate is a hidden task named <job>:<gate> under mise-tasks/. Its job's aggregate
+# runs it by glob, so it is listed nowhere else, and it declares no `sources`: a
+# verdict also turns on the environment and on files no list would name. Under `-c`
+# a task whose dependency failed still starts, so a built:* gate never depends on
+# the build. A body that branches or keeps a status is a file under mise-tasks/.
 
 # The mise these tasks run on: the floor for every machine and the release CI
 # installs (.github/actions/setup). Renovate moves it after its release-age hold.
