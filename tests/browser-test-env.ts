@@ -35,4 +35,6 @@ export const previewServer = (port: number, options = '') => ({
   command: `astro preview ${options} --host 127.0.0.1 --port ${port} --ignore-lock`,
   url: `http://127.0.0.1:${port}`,
   timeout: 120_000,
+  // Playwright's default is SIGKILL, which leaves Miniflare's temp folder behind.
+  gracefulShutdown: { signal: 'SIGTERM' as const, timeout: 5_000 },
 });
