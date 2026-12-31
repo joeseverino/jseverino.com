@@ -1,4 +1,4 @@
-// Turnstile for the contact function: the siteverify call and which answers it accepts.
+// Turnstile for the contact route: the siteverify call and which answers it accepts.
 import { TURNSTILE_ORIGIN } from '../csp.ts';
 import { SITE } from '../site-config.ts';
 import { CONTACT_RUNTIME } from './contact-contract.ts';

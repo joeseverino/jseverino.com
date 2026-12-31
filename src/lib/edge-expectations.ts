@@ -139,7 +139,7 @@ export function cacheRuleFindings(headers: HeaderRecord, pathname: string): stri
   return headerFindings(headers, expected, ['cache-control']);
 }
 
-// The contact function refuses a missing or invalid Turnstile token with 400 before the honeypot and the D1 write.
+// The contact route refuses a missing or invalid Turnstile token with 400 before the honeypot and the D1 write.
 export function contactRefusalFindings(status: number, payload: unknown): string[] {
   const findings: string[] = [];
   const body: { ok?: unknown; error?: unknown } = payload && typeof payload === 'object' ? payload : {};
