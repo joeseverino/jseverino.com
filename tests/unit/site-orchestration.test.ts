@@ -12,6 +12,7 @@ import { land } from '../../bin/site/land.ts';
 import { publish } from '../../bin/site/publish.ts';
 import { DEPLOY_CHECK, SITE_REPOSITORY } from '../../src/lib/site-config.ts';
 import { tempDir, write } from './helpers/fs.ts';
+import './helpers/hermetic-git.ts';
 
 const out = createOutput({ quiet: true });
 const NOW = Temporal.PlainDateTime.from('2026-10-02T14:05');
@@ -125,18 +126,11 @@ const gate = async () => {};
 
 before(() => {
   tmp = tempDir('site-orchestration-');
-  const gitconfig = path.join(tmp, 'gitconfig');
-  write(
-    gitconfig,
-    '[user]\n\tname = Test\n\temail = test@example.com\n[commit]\n\tgpgsign = false\n[tag]\n\tgpgsign = false\n[init]\n\tdefaultBranch = main\n',
-  );
   write(path.join(tmp, 'bin/gh'), GH_STUB);
   fs.chmodSync(path.join(tmp, 'bin/gh'), 0o755);
   fs.mkdirSync(path.join(tmp, 'vault/05 Writeups'), { recursive: true });
   fs.mkdirSync(path.join(tmp, 'vault/06 Pages'), { recursive: true });
   Object.assign(process.env, {
-    GIT_CONFIG_GLOBAL: gitconfig,
-    GIT_CONFIG_NOSYSTEM: '1',
     PATH: `${path.join(tmp, 'bin')}${path.delimiter}${process.env.PATH}`,
     VAULT_DIR: path.join(tmp, 'vault'),
     GH_STUB_LOG: path.join(tmp, 'gh.log'),

@@ -6,8 +6,7 @@ import { test } from 'node:test';
 import { git } from '../../bin/lib/git.ts';
 import { repoState } from '../../bin/site/git.ts';
 import { tempDir, write } from './helpers/fs.ts';
-
-const IDENTITY = ['-c', 'user.name=Test', '-c', 'user.email=test@example.com', '-c', 'commit.gpgsign=false', '-c', 'core.hooksPath=/dev/null'];
+import './helpers/hermetic-git.ts';
 
 function checkout(): string {
   const root = tempDir('site-git-');
@@ -23,7 +22,7 @@ test('counts changes, reads the last commit, and leaves ahead/behind null withou
   const root = checkout();
   write(path.join(root, 'a.txt'), 'a\n');
   git(root, 'add', 'a.txt');
-  git(root, ...IDENTITY, 'commit', '--quiet', '-m', 'first');
+  git(root, 'commit', '--quiet', '-m', 'first');
   write(path.join(root, 'a.txt'), 'changed\n');
   write(path.join(root, 'b.txt'), 'new\n');
   const state = await repoState(root);
@@ -36,7 +35,7 @@ test('counts changes, reads the last commit, and leaves ahead/behind null withou
 
 test('a detached HEAD has no branch', async () => {
   const root = checkout();
-  git(root, ...IDENTITY, 'commit', '--quiet', '--allow-empty', '-m', 'first');
+  git(root, 'commit', '--quiet', '--allow-empty', '-m', 'first');
   git(root, 'switch', '--quiet', '--detach');
   assert.equal((await repoState(root)).branch, null);
 });

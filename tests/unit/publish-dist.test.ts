@@ -7,6 +7,7 @@ import { git } from '../../bin/lib/git.ts';
 import { runSync } from '../../bin/lib/run.ts';
 import { DIST_BRANCH, SITE_REPOSITORY } from '../../src/lib/site-config.ts';
 import { tempDir, write as writeFile } from './helpers/fs.ts';
+import './helpers/hermetic-git.ts';
 
 let root: string;
 let origin: string;
@@ -50,14 +51,10 @@ beforeEach(() => {
   site = path.join(root, 'site');
   git(root, 'init', '--bare', '--quiet', '-b', 'main', origin);
   git(root, 'init', '--quiet', '-b', 'main', repo);
-  for (const directory of [repo, origin]) {
-    git(directory, 'config', 'commit.gpgsign', 'false');
-    git(directory, 'config', 'core.hooksPath', '/dev/null');
-  }
   git(repo, 'remote', 'add', 'origin', origin);
   fs.writeFileSync(path.join(repo, 'README.md'), 'source\n');
   git(repo, 'add', '.');
-  git(repo, '-c', 'user.name=t', '-c', 'user.email=t@example.com', 'commit', '--quiet', '-m', 'source');
+  git(repo, 'commit', '--quiet', '-m', 'source');
   write('index.html', '<h1>home</h1>');
   write('about/index.html', '<h1>about</h1>');
 });
