@@ -44,6 +44,9 @@ process.exit(1);
 
 const STUB_TOKEN = 'stub-token';
 
+// The clock moves only here, one step per poll, so a deadline is a number of polls on any machine.
+const POLL_MS = 1000;
+
 // GitHub's REST API as the scenario describes it, logged as `api <path>` beside the gh calls.
 const githubApi: typeof fetch = async (input, init) => {
   const url = new URL(String(input));
@@ -52,6 +55,7 @@ const githubApi: typeof fetch = async (input, init) => {
   fs.appendFileSync(path.join(tmp, 'gh.log'), `api ${url.pathname.slice(1)}\n`);
   const file = path.join(tmp, 'scenario.json');
   const state = JSON.parse(fs.readFileSync(file, 'utf8'));
+  if (url.pathname.includes('/commits/')) mock.timers.tick(POLL_MS);
   if (url.pathname.includes('/rules/branches/')) return Response.json(state.rules ?? []);
   if (url.pathname.includes('/commits/head/')) {
     // One entry per poll; the last repeats.
@@ -138,6 +142,7 @@ before(() => {
     GITHUB_TOKEN: STUB_TOKEN,
   });
   mock.method(globalThis, 'fetch', githubApi);
+  mock.timers.enable({ apis: ['Date'] });
 });
 
 beforeEach(() => {
@@ -265,6 +270,12 @@ const rules = (...contexts: string[]) => [
 ];
 const run = (name: string, status: string, conclusion: string | null = null) => ({ name, status, conclusion, details_url: 'https://ci.example' });
 const OPEN_PR = { number: 7, url: 'u', title: 't', state: 'OPEN', baseRefName: 'main', headRefName: BRANCH, headRefOid: 'head', isDraft: false };
+// A land whose deadline is the second poll ends there with exit code 4, naming what it waited for.
+const timesOut = (root: string, what: string) =>
+  assert.rejects(land({ root, pr: '7', out, intervalMs: 1, timeoutMs: 2 * POLL_MS }), {
+    code: 4,
+    message: new RegExp(`timed out waiting for ${RegExp.escape(what)}`),
+  });
 const headPolls = () => ghCalls().filter((call) => call.includes('/commits/head/')).length;
 
 describe('site land', () => {
@@ -320,18 +331,15 @@ describe('site land', () => {
   test('a fresh PR with no checks reported yet waits; it never merges on an empty report', async () => {
     const { checkout } = fixture();
     scenario({ pr: OPEN_PR, rules: rules('build'), headPolls: [[]] });
-    await assert.rejects(land({ root: checkout, pr: '7', out, intervalMs: 1, timeoutMs: 500 }), {
-      code: 4,
-      message: /timed out waiting for the required checks/,
-    });
-    assert.ok(headPolls() > 1);
+    await timesOut(checkout, 'the required checks');
+    assert.equal(headPolls(), 2);
     assert.ok(!ghCalls().some((call) => call.startsWith('pr merge')));
   });
 
   test('a required context that never reports blocks the merge, even with the others green', async () => {
     const { checkout } = fixture();
     scenario({ pr: OPEN_PR, rules: rules('build', 'edge'), headPolls: [[run('build', 'completed', 'success')]] });
-    await assert.rejects(land({ root: checkout, pr: '7', out, intervalMs: 1, timeoutMs: 40 }), /timed out waiting for the required checks/);
+    await timesOut(checkout, 'the required checks');
     assert.ok(!ghCalls().some((call) => call.startsWith('pr merge')));
   });
 
@@ -358,9 +366,6 @@ describe('site land', () => {
       pr: { ...OPEN_PR, state: 'MERGED', mergeCommit: { oid: mergeSha } },
       checkRuns: [{ name: DEPLOY_CHECK, status: 'in_progress' }],
     });
-    await assert.rejects(land({ root: checkout, pr: '7', out, intervalMs: 5, timeoutMs: 50 }), {
-      code: 4,
-      message: new RegExp(`timed out waiting for the ${RegExp.escape(DEPLOY_CHECK)} check`),
-    });
+    await timesOut(checkout, `the ${DEPLOY_CHECK} check`);
   });
 });
