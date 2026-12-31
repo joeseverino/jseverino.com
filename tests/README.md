@@ -12,6 +12,7 @@ mise run check                               # + the build and every gate on it
 mise run ci                                  # + the browser suites
 
 mise run checks:unit tests/unit/json.test.ts # one unit spec, under the pinned Node
+mise run checks:lint bin/dev-look.ts         # lint only the files a change touches
 mise run browser:edge                        # the edge runtime suite
 mise run browser:e2e smoke.spec.ts --ui      # one functional spec, in Playwright's runner
 mise run browser:visual --update-snapshots   # re-baseline after an intentional design change

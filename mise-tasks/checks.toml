@@ -69,9 +69,13 @@ hide = true
 run = "vale --no-global --config tests/vale/vale.ini $(git ls-files -- {{vars.docs}})"
 
 ["checks:lint"]
-description = "Biome finds no formatting difference and no lint finding at warning or above in the files biome.jsonc covers"
+description = "Biome finds no formatting difference and no lint finding at warning or above in the files biome.jsonc covers, or only in the paths named"
 hide = true
-run = "biome ci --error-on-warnings || { status=$?; echo 'fix: mise run fix:lint, fix what it reports it cannot, then commit the result' >&2; exit $status; }"
+usage = '''
+arg "[path]..." help="A file or folder to check"
+'''
+# usage_path holds the paths shell-quoted.
+run = "eval \"set -- ${usage_path-}\" && biome ci --error-on-warnings \"$@\" || { status=$?; echo 'fix: mise run fix:lint, fix what it reports it cannot, then commit the result' >&2; exit $status; }"
 
 ["checks:knip"]
 description = "knip finds no unused file, export, type, dependency or binary, and no stale entry or ignore in tests/knip.jsonc"

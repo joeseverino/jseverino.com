@@ -81,7 +81,7 @@ Biome also enforces these:
 - A test asserts the expected value: an inequality against an empty list or an object made in the call passes for any result, and the plugin `tests/vacuous-assertions.grit` refuses it under `tests/`.
 - No function passes Biome's default cognitive-complexity bound (`noExcessiveCognitiveComplexity`, 15), `.astro` frontmatter and scripts included.
 
-`mise run checks:lint` fails on any difference or any finding at warning or above, and `mise run fix:lint` applies the fixes Biome can make.
+`mise run checks:lint` fails on any difference or any finding at warning or above, in every file or only in the paths named after it, and `mise run fix:lint` applies the fixes Biome can make.
 
 Vale, pinned in `mise.toml`, holds the engineering docs to the repository's wording rules: no em dash, no praise or filler word, no "not X, but Y" contrast, no narration of how the code came to be, sentence-case headings, and no gate named other than by its task. `tests/vale/vale.ini` and the rules beside it in `tests/vale/styles/Site/` say what each refuses, and `mise run checks:prose` runs them.
 
