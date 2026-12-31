@@ -1,6 +1,5 @@
 import { BRAND, SURFACE } from '../../src/lib/brand.ts';
-import { rgb } from './helpers/colors.ts';
-import { boxOf, expect, type Locator, type Page, test } from './helpers/test.ts';
+import { boxOf, expect, type Locator, type Page, rgb, test } from './helpers/test.ts';
 import { FEATURED, WRITEUP } from './helpers/writeups.ts';
 
 // Each test here measures a component's own styles, so it finds the component by its class.

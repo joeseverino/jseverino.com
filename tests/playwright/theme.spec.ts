@@ -1,6 +1,5 @@
 import { SURFACE } from '../../src/lib/brand.ts';
-import { rgb } from './helpers/colors.ts';
-import { expect, type Page, test } from './helpers/test.ts';
+import { expect, type Page, rgb, test } from './helpers/test.ts';
 import { FEATURED } from './helpers/writeups.ts';
 
 // Neutral tokens use light-dark(); brand tokens use deterministic selectors from
