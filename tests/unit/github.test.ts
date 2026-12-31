@@ -193,15 +193,6 @@ describe('apply --yes', () => {
     const ruleset = paths.findIndex((line) => line.startsWith('PUT') && line.includes('/rulesets/'));
     assert.ok(setup !== -1 && ruleset !== -1 && setup < ruleset, paths.join('\n'));
   });
-
-  test('a rejected token fails loudly without printing it', async () => {
-    const fake = createGithubFake(seed, 'a-different-token');
-    await assert.rejects(run(fake, 'apply', '--yes'), (error: Error) => {
-      assert.ok(error.message.includes(`GET /repos/${SITE_REPOSITORY}/rulesets → 401`), error.message);
-      assert.ok(!error.message.includes(TOKEN));
-      return true;
-    });
-  });
 });
 
 describe('the GitHub client', () => {

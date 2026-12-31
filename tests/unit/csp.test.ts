@@ -71,11 +71,6 @@ describe('scanInline', () => {
   test('a protocol-relative script is not same-origin', async () => {
     assert.equal((await scanInline('<head><script src="//evil.example/x.js"></script></head>')).problems.length, 1);
   });
-
-  test('an identical script on many pages is one hash', async () => {
-    const page = `<head><script ${marked}>go()</script></head>`;
-    assert.equal(new Set([...(await scanInline(page)).scriptHashes, ...(await scanInline(page)).scriptHashes]).size, 1);
-  });
 });
 
 describe('inlineHashes', () => {

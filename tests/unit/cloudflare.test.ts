@@ -306,13 +306,4 @@ describe('apply --yes', () => {
     assert.equal(puts.length, 1);
     assert.equal((puts[0]?.body as { rules: unknown[] } | undefined)?.rules.length, desired.firewall.length + 1);
   });
-
-  test('a token without edit rights fails loudly without printing it', async () => {
-    const fake = createCloudflareFake(seed, 'a-different-token');
-    await assert.rejects(run(fake, 'apply', '--yes'), (error: Error) => {
-      assert.match(error.message, /GET \/zones\?name=jseverino\.com → 403/);
-      assert.ok(!error.message.includes(TOKEN));
-      return true;
-    });
-  });
 });

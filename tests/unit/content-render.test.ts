@@ -190,14 +190,9 @@ describe('content is data, not code', () => {
     compile('Hello \\{1+1\\}');
   });
 
-  // content-properties.test.ts holds each safety class over generated input; these
-  // are one example of each, and the cases its generators do not reach.
-  test('a tag outside the allow-list is refused', () => {
-    assert.throws(() => compile('Text <script>alert(1)</script>'), /is not allowed in content/);
-  });
-
-  test('event handlers, expression values, and spreads are refused', () => {
-    assert.throws(() => compile('<span onClick="x()">y</span>'), /attribute onClick is not allowed/);
+  // content-properties.test.ts holds the tag, attribute and scheme rules over generated input;
+  // these are the cases its generators do not reach.
+  test('expression values and spreads are refused', () => {
     assert.throws(() => compile('<span class={evil()}>y</span>'), /must be a plain string/);
     assert.throws(() => compile('<span {...props}>y</span>'), /takes no spread attributes/);
   });
