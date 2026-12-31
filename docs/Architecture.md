@@ -75,7 +75,7 @@ Masters are cached by source hash and encoder version under the cache root every
 
 Astro content collections are registered in [`src/content.config.ts`](../src/content.config.ts). Their field validators come from the committed generated module [`src/generated/content-schema.ts`](../src/generated/content-schema.ts), derived from [`contracts/content.v1.json`](../contracts/content.v1.json), which lists every field. To add or change a field, edit the contract beside the fields it resembles and run `mise run sync:contract`.
 
-The committed snapshot holds no drafts (`mise run checks:drafts`). `site dev --drafts` syncs unpublished content into the gitignored `.cache/drafts` overlay and points the dev server at it through `SITE_CONTENT_ROOT`; the loaders render unpublished entries only under `astro dev`.
+The committed snapshot holds no drafts; `site dev --drafts` previews them from an overlay ([Vault Workflow](./Vault-Workflow.md#publish-contract)), and the loaders render unpublished entries only under `astro dev`.
 
 ## 5. Markdown rendering
 

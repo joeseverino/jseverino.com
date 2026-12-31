@@ -35,43 +35,34 @@ mise run sign:security
 mise run checks:security-txt
 ```
 
-`sign:security` strips any existing PGP wrapper, clear-signs the body with
-`security@jseverino.com`, and writes the result back in place.
-
 ## 3. Pull request and merge
 
-Push the branch and open a pull request against `main`. The ruleset's required
-checks must pass before a merge, and its code scanning rule holds the merge
-while CodeQL reports a high-severity alert or an error. Content changes go
-through `site publish` and `site land` ([Site CLI](./Site-CLI.md)), and
-`site land` reads the same list from the ruleset.
+[Development](./Development.md#continuous-integration) has what each workflow
+does. The steps left to a person:
 
-Once `ci` passes, the `preview` workflow uploads the pull request's build as a
-preview version, verifies it, and reports on the `deploy` check, whose summary
-names the version URL. Review that version before merging, with the review
-service token ([preview access](./Cloudflare.md#preview-access)), by the
-[review procedure](./Deployment-Preview-Review.md#review-procedure).
+1. Push the branch and open a pull request against `main`. Content changes go
+   through `site publish` and `site land` ([Site CLI](./Site-CLI.md)).
+2. Review the preview version its `deploy` check names, with the review service
+   token ([preview access](./Cloudflare.md#preview-access)), by the
+   [review procedure](./Deployment-Preview-Review.md#review-procedure).
+3. Merge once the required checks pass.
+4. Verify production from a clean, current `main`:
 
-After the merge, `ci` runs on `main`, and the `deploy` workflow uploads its
-build as a version, verifies it at the version's preview URL, and only then
-sends all traffic to it. Verify production from a clean, current `main`:
+   ```sh
+   git switch main && git pull --ff-only
+   mise run deploy:verify
+   ```
 
-```sh
-git switch main && git pull --ff-only
-mise run deploy:verify
-```
-
-It waits for the required checks and the `deploy` check on that commit, then
-verifies the live site ([post-deploy verification](../tests/README.md#post-deploy-verification)).
-
-The scheduled checks report on their own runs: `link check` to the job
-summary, `lighthouse` as the `lighthouse-reports` artifact, and `scorecard` to
-code scanning.
+   It waits for the deploy, then probes the live site
+   ([post-deploy verification](../tests/README.md#post-deploy-verification)).
 
 ## 4. Signed version tag
 
-Tag a versioned release once the final release commit is on `main`. A tag is
-never moved: its push publishes the release.
+Tag a versioned release once its commit is on `main` and deployed, within 90
+days, while the deploy's `release-<sha>` artifact exists. The tag's push
+publishes that artifact as an immutable release
+([`release.yml`](../.github/workflows/release.yml)), so a tag is never moved and
+a fix ships as the next version.
 
 ```sh
 git tag -s v<version> -m "v<version> - <release summary>"
@@ -80,15 +71,7 @@ git push origin v<version>
 ```
 
 `<version>` is the `version` in `package.json`. The local verification must show
-a good signature. The push runs
-[`release.yml`](../.github/workflows/release.yml), which rebuilds nothing: it
-fetches the `release-<sha>` artifact the `deploy` workflow kept when it shipped
-that commit (the archive production served, its CycloneDX SBOM, and their
-Sigstore provenance and SBOM attestations) and publishes the GitHub release with
-all four files attached in one `gh release create`. Releases are immutable
-([GitHub Settings](./GitHub-Settings.md)): once published, the files and the tag
-are locked and GitHub attests the release, so a fix ships as the next version. Tag a commit `main` deployed in the last 90 days,
-while that artifact exists. To check a release:
+a good signature. To check the published release:
 
 ```sh
 gh release verify v<version> -R joeseverino/jseverino.com
@@ -98,10 +81,8 @@ gh attestation verify jseverino.com-v<version>.tar.gz -R joeseverino/jseverino.c
 
 ## 5. Cloudflare deploy verification
 
-`mise run deploy:verify` asserts the live headers with the same predicates as
-the [edge suite](../tests/README.md#the-edge-suite).
-What it cannot see is a real browser session: after the `deploy` workflow ships
-`main`, open the site in a clean browser profile or with extensions disabled and
+What `mise run deploy:verify` cannot see is a real browser session. After a
+deploy, open the site in a clean browser profile or with extensions disabled and
 confirm that Cloudflare Web Analytics and the Turnstile challenge create no
 first-party errors.
 
@@ -133,59 +114,41 @@ D1 row.
 
 ## 6. D1 and CSP reporting checks
 
-After any change to [`cloudflare/d1.sql`](../cloudflare/d1.sql), apply the schema to the
-production D1 database, the one [`cloudflare.config.ts`](../cloudflare.config.ts) binds as `DB`.
-Every statement is `CREATE … IF NOT EXISTS`, so re-applying is safe:
+After any change to [`cloudflare/d1.sql`](../cloudflare/d1.sql), apply it to
+production ([safe to repeat](./Cloudflare.md#worker-configuration)), then
+confirm the reports still arrive:
 
 ```sh
 mise run d1:schema remote
+mise run site csp --count
 ```
 
-Then confirm the reports still arrive: `mise run site csp --count`.
-
-CSP reports from browser extensions are filtered by the report endpoint and
-should not be treated as site regressions.
-
-**Trusted Types on `/contact/`.** Every other page enforces
-`require-trusted-types-for 'script'`; `/contact/` emits it in a
-`Content-Security-Policy-Report-Only` header because Turnstile's script trips it.
-Filter that directive's violations to see whether Turnstile still does, and
-whether anything first-party has joined it:
+**Trusted Types on `/contact/`.** The page reports the directive in place of
+enforcing it ([why](./Security.md#trusted-types)). To see whether Turnstile
+still trips it, and whether anything first-party has joined it:
 
 ```sh
 mise run site csp --directive require-trusted-types-for --limit 20
 ```
 
-Promotion criteria: ~7 days of clean reports across `/`, `/contact/`, and
-at least one writeup (verified by the HAR audit in
-[§5](#5-cloudflare-deploy-verification)). When it returns no rows
-across that window, remove the `/contact/*` override in
-[`public/_headers`](../public/_headers) so the global policy, which enforces
-the directive, applies to the page.
+Promote it after about 7 days with no rows and a clean HAR audit
+([§5](#5-cloudflare-deploy-verification)) of `/`, `/contact/` and one writeup:
+remove the `/contact/*` override in [`public/_headers`](../public/_headers), so
+the global policy, which enforces the directive, applies to the page.
 
 ## 7. SEO and accessibility spot checks
 
-After deployment, validate the high-value URLs:
-
-- Homepage.
-- Portfolio index.
-- Top flagship writeup.
-- Contact page.
-
-Check:
+After deployment, on the homepage, the portfolio index, the top flagship writeup
+and the contact page:
 
 - PageSpeed Insights holds the homepage's scores on mobile and desktop
   ([External verification](./Security.md#external-verification)) when the change
   could affect rendering, headers, assets, or SEO.
 - Google Search Console URL inspection uses the intended canonical URL.
 - Rich Results Test detects Article or WebSite structured data where expected.
-- The page title, meta description, canonical URL, and Open Graph image are correct.
+- `mise run site seo <url|path|slug>`, on a local build, shows the title,
+  description, canonical URL and Open Graph image intended for the page.
 - The sitedrift SEO panel on the final preview reports only understood,
   intentional DEV/LIVE differences.
-- `site seo <url|path|slug>` renders the expected Google-style title, URL,
-  description, and metadata checks from built HTML. Use
-  `site seo --result <url|path|slug>` when only the snippet mockup is needed.
-- Keyboard navigation reaches header links, mobile menu controls, project cards,
-  footer social links, and the contact form.
-- VoiceOver rotor headings show one page `h1`, then article or section headings
-  in a coherent order.
+- After an interaction or layout change, the
+  [checks by hand](./Accessibility.md#validation) pass.
