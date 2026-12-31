@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, test } from 'node:test';
-import { type HastNode, mdxToHast } from 'satteri';
+import { mdxToHast } from 'satteri';
 import sharp from 'sharp';
 
 import { collectAssetRefs, collectReferences, createMasterEncoder, MASTER_WIDTH, referenceIssues, resolveAssetSource } from '../../bin/content-sync/assets.ts';
@@ -13,6 +13,7 @@ import { checkContent, committedLayout, syncContent } from '../../bin/content-sy
 import { createWriter } from '../../bin/content-sync/writer.ts';
 import { permittedContentRoot } from '../../src/lib/content-root.ts';
 import { parseFrontmatter } from '../../src/lib/frontmatter.ts';
+import { textContent } from '../../src/lib/html.ts';
 import { tempDir, write } from './helpers/fs.ts';
 
 describe('asset references', () => {
@@ -153,9 +154,7 @@ describe('document rows', () => {
   test('a brace in vault text compiles as literal text in the MDX body', () => {
     const rows = [orgRow({ name: 'Lab {West', location: 'Town }' }, { tenure: '{2024}' }), roleRow({ title: 'Lead {ops}', dates: '2024' })].join('\n');
     assert.deepEqual(compileIssues(rows, 'pages'), []);
-    const text = (node: HastNode): string =>
-      'value' in node && node.type === 'text' ? node.value : 'children' in node ? node.children.map(text).join('') : '';
-    assert.equal(text(mdxToHast(rows)), 'Lab {West{2024}Town }\nLead {ops}2024');
+    assert.equal(textContent(mdxToHast(rows)), 'Lab {West{2024}Town }\nLead {ops}2024');
   });
 });
 

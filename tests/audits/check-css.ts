@@ -1,27 +1,19 @@
 import fs from 'node:fs';
-import path from 'node:path';
-import { filesUnder } from '../../src/lib/files-under.ts';
-import { siteRoot } from '../../src/lib/site-root.ts';
+import { fromRoot, siteRoot } from '../../src/lib/site-root.ts';
 import { abort, finish } from './lib.ts';
-
-const srcDir = path.join(siteRoot, 'src');
-const listFiles = (dir: string, pattern: RegExp): string[] =>
-  filesUnder(dir)
-    .filter((file) => pattern.test(file))
-    .map((file) => path.join(dir, file));
 
 // Definitions come from the stylesheets; usages can live anywhere in src/:
 // a var(--x) in an .astro template or a JS string still justifies the token.
-const cssFiles = listFiles(path.join(srcDir, 'styles'), /\.css$/);
-const codeFiles = listFiles(srcDir, /\.(astro|ts)$/);
+const cssFiles = fs.globSync('src/styles/**/*.css', { cwd: siteRoot });
+const codeFiles = fs.globSync('src/**/*.{astro,ts}', { cwd: siteRoot });
 if (cssFiles.length === 0) abort('check-css', 'no stylesheets under src/styles');
 
 const definitions = Map.groupBy(
   cssFiles.flatMap((file) => {
-    const css = fs.readFileSync(file, 'utf8');
+    const css = fs.readFileSync(fromRoot(file), 'utf8');
     return [...css.matchAll(/(?<![\w-])(--[\w-]+)\s*:/g)].map(({ 1: property = '', index }) => ({
       property,
-      location: `${path.relative(siteRoot, file)}:${css.slice(0, index).split('\n').length}`,
+      location: `${file}:${css.slice(0, index).split('\n').length}`,
     }));
   }),
   ({ property }) => property,
@@ -29,7 +21,7 @@ const definitions = Map.groupBy(
 
 const usages = new Set<string>();
 for (const file of [...cssFiles, ...codeFiles]) {
-  const source = fs.readFileSync(file, 'utf8');
+  const source = fs.readFileSync(fromRoot(file), 'utf8');
   for (const [, property = ''] of source.matchAll(/var\(\s*(--[\w-]+)/g)) usages.add(property);
 }
 
