@@ -56,10 +56,7 @@ function asNumber(value: unknown): number | null {
   return typeof value === 'number' && Number.isFinite(value) ? value : null;
 }
 
-function rawJson(value: unknown): string {
-  const serialized = JSON.stringify(value);
-  return serialized.length > MAX_BODY_BYTES ? serialized.slice(0, MAX_BODY_BYTES) : serialized;
-}
+const rawJson = (value: unknown): string => JSON.stringify(value).slice(0, MAX_BODY_BYTES);
 
 function isSiteDocument(documentUri: string): boolean {
   return URL.parse(documentUri)?.origin === SITE_ORIGIN;

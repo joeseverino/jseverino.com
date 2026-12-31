@@ -6,17 +6,7 @@ import { assertSlug, EXIT, type Output, SiteError, translate } from './cli.ts';
 import type { ApplyPlanResult, ContractResult, DashboardResult, LinkCommandResult, PrepareResult, SetResult, TagResult, WriteupsResult } from './types.ts';
 import { updateLink } from './writeup-store/link.ts';
 import { applyPlan, updateFrontmatter, type WriteupPlan } from './writeup-store/plan.ts';
-import {
-  dashboard,
-  listWriteups,
-  prepare,
-  tagUsage,
-  WRITEUP_FILTERS,
-  WriteupError,
-  type WriteupFilter,
-  writeupContract,
-  writeupStore,
-} from './writeup-store/store.ts';
+import { dashboard, listWriteups, prepare, tagUsage, WRITEUP_FILTERS, WriteupError, writeupContract, writeupStore } from './writeup-store/store.ts';
 
 // Store failures as CLI failures: a usage problem exits 2, the rest 1.
 export const guard = <T>(work: () => T | Promise<T>): Promise<T> =>
@@ -32,10 +22,11 @@ export const guard = <T>(work: () => T | Promise<T>): Promise<T> =>
   );
 
 export async function writeups({ filter, out }: { filter: string; out: Output }): Promise<WriteupsResult> {
-  if (!(WRITEUP_FILTERS as readonly string[]).includes(filter)) {
+  const known = WRITEUP_FILTERS.find((name) => name === filter);
+  if (!known) {
     throw new SiteError(`--filter must be one of ${WRITEUP_FILTERS.join(', ')}`, { code: EXIT.usage });
   }
-  const listing = await guard(() => listWriteups(writeupStore(), filter as WriteupFilter));
+  const listing = await guard(() => listWriteups(writeupStore(), known));
   const width = Math.max(0, ...listing.order.map((entry) => entry.slug.length)) + 2;
   for (const entry of listing.order) {
     const state = [entry.published ? 'published' : 'draft', entry.featured ? 'featured' : ''].filter(Boolean).join(', ');

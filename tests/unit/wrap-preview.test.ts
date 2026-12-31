@@ -12,7 +12,7 @@ import { SITE } from '../../src/lib/site-config.ts';
 import { tempDir, write } from './helpers/fs.ts';
 
 // A Build Output tree as the adapter's Vite plugin writes it, through Cloudflare's own writers.
-async function buildOutput({ name = SITE.worker, directoryName = 'default' } = {}): Promise<string> {
+async function buildOutput({ name = SITE.worker as string, directoryName = 'default' } = {}): Promise<string> {
   const root = tempDir('wrap-preview-');
   await writeRootConfig({ root, buildContext: { isPreview: false, mode: 'production' } });
   for (const directory of new Set(['default', directoryName])) {

@@ -14,14 +14,11 @@ export interface SnapshotWriteup extends ParsedFrontmatter {
 export const DOCUMENT_FILE = 'index.mdx';
 const content = path.resolve(siteRoot, contentRoot);
 
-function documentSlugs(dir: string): string[] {
-  if (!fs.existsSync(dir)) return [];
-  return fs
-    .readdirSync(dir, { withFileTypes: true })
-    .filter((entry) => entry.isDirectory() && fs.existsSync(path.join(dir, entry.name, DOCUMENT_FILE)))
-    .map((entry) => entry.name)
+const documentSlugs = (dir: string): string[] =>
+  fs
+    .globSync(`*/${DOCUMENT_FILE}`, { cwd: dir })
+    .map((file) => path.dirname(file))
     .sort();
-}
 
 export function snapshotWriteups(): SnapshotWriteup[] {
   const dir = path.join(content, 'writeups');
