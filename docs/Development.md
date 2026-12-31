@@ -13,7 +13,7 @@ The npm packages come from mise's `[deps.npm]` provider. Before any `mise run` o
 - `package.json` or `package-lock.json` changed since the last install.
 - `node_modules` is missing.
 
-So a fresh checkout, or a pull that moves the lockfile, installs on the first task it runs. `mise deps install npm` runs it on its own. CI installs packages per job in its setup action instead.
+So a fresh checkout, or a pull that moves the lockfile, installs on the first task it runs. `mise deps install npm` runs it on its own. `--no-deps` skips it for one run. CI installs packages per job in its setup action instead.
 
 Machine paths for the content sync go in the `[env]` of a gitignored `mise.local.toml` ([Vault Workflow](./Vault-Workflow.md#local-workflow)). So do the dev server's settings, which `astro.config.ts` reads from the environment mise exports:
 

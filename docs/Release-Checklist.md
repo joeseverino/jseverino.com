@@ -23,7 +23,7 @@ The worktree is clean before the gate runs.
 ## 2. Local release gate
 
 On macOS, `mise run ci` runs every gate the pipeline runs, the visual baselines
-included ([Commands](./Commands.md#build-and-check)). A layout change follows
+included ([Development](./Development.md#gates)). A layout change follows
 [the baseline rule](../AGENTS.md#visual-baselines).
 
 If [`public/.well-known/security.txt`](../public/.well-known/security.txt)

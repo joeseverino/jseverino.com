@@ -203,7 +203,7 @@ description = "Apply Biome's safe fixes and formatting to the files biome.jsonc 
 run = "biome check --write"
 
 [tasks."sync:content"]
-description = "Pull published content from the vault into the repo"
+description = "Pull published content from the vault into `src/content/`, overwriting any edit made there by hand"
 raw_args = true
 run = "node bin/sync-content.ts"
 
@@ -281,7 +281,7 @@ arg "<database>" help="The local database or production" {
 run = "node bin/d1-schema.ts $usage_database"
 
 [tasks.lighthouse]
-description = "Run Lighthouse against the live site with the URLs and floors in `tests/lighthouse.json` (needs Chrome; CI runs it weekly)"
+description = "Run Lighthouse against the live site with the URLs and floors in `tests/lighthouse.json` (needs Playwright's Chromium, or `CHROME_PATH`; CI runs it weekly)"
 run = "node bin/lighthouse-check.ts"
 
 [tasks."make:icons"]
@@ -311,7 +311,7 @@ description = "Refresh the committed PyPI/npm snapshot (versions, monthly downlo
 run = "node bin/snapshot-software.ts"
 
 [tasks."sign:security"]
-description = "Re-sign `public/.well-known/security.txt`"
+description = "Re-sign `public/.well-known/security.txt` with the security@ key, after an edit, a new `Expires` or a rotated key"
 interactive = true
 run = "node bin/sign-security.ts"
 
