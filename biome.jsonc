@@ -12,7 +12,6 @@
       "!src/data/github-repos.json",
       "!src/data/package-registry.json",
       "!contracts/contact.openapi.json",
-      "!public/embed/bundle.css",
       // Prose: the docs keep their hand-set tables, and mise writes the task list
       // in docs/Commands.md (checks:docs-sync).
       "!**/*.md"

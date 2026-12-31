@@ -22,7 +22,7 @@ Run every browser gate: one build with the test site key, then each suite
 
 - **Usage:** `build`
 
-Build what every deploy ships: the writeup index, astro build, then the CSP hashes
+Build what every deploy ships: astro build, the embeddable stylesheet, then the CSP hashes
 
 ## `build:browser`
 
@@ -168,12 +168,6 @@ Check that every external link in the published content answers (online); links 
 - **Usage:** `links:docs`
 
 Check that every external link in the engineering docs answers (online)
-
-## `make:embed`
-
-- **Usage:** `make:embed`
-
-Regenerate `public/embed/bundle.css`, the embeddable stylesheet (brand vars, base.css, inlined Inter)
 
 ## `make:font`
 

@@ -148,8 +148,8 @@ The assembly is owned once so an embedder does not re-derive it:
   which the document renderer
   ([`bin/site/preview-document.ts`](../bin/site/preview-document.ts)) adds with the
   font as a data URL when it styles a rendered writeup with `base.css`.
-  [`bin/make-embed-bundle.ts`](../bin/make-embed-bundle.ts) builds
-  `public/embed/bundle.css` with esbuild, which inlines the font `tokens.css`
+  [`bin/build-embed.ts`](../bin/build-embed.ts) writes `embed/bundle.css` into
+  each production build with esbuild, which inlines the font `tokens.css`
   declares as a data URL.
 
 ## Related docs

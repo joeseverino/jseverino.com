@@ -2,9 +2,9 @@
 # checks:* gate here and under mise-tasks/checks/.
 
 ["checks:contracts"]
-description = "Each generated projection (brand tokens, contact OpenAPI, content schemas, embed CSS, vector brand marks) matches what its script derives from the canonical source"
+description = "Each generated projection (brand tokens, contact OpenAPI, content schemas, vector brand marks) matches what its script derives from the canonical source"
 hide = true
-run = "mise run -c -q sync:tokens --check ::: sync:contact-openapi --check ::: sync:contract --check ::: make:embed --check ::: make:icons --check"
+run = "mise run -c -q sync:tokens --check ::: sync:contact-openapi --check ::: sync:contract --check ::: make:icons --check"
 
 ["checks:drafts"]
 description = "No document under src/content is `published: false`"

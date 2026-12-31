@@ -130,7 +130,7 @@ lock = ["gate", "heavy"]
 
 [tasks.build]
 extends = "heavy"
-description = "Build what every deploy ships: the writeup index, astro build, then the CSP hashes"
+description = "Build what every deploy ships: astro build, the embeddable stylesheet, then the CSP hashes"
 timeout = "10m"
 run = "node bin/build-static.ts"
 
@@ -292,11 +292,6 @@ run = "node bin/make-icons.ts"
 [tasks."make:og"]
 description = "Regenerate the Open Graph card"
 run = "node bin/make-og-image.ts"
-
-[tasks."make:embed"]
-description = "Regenerate `public/embed/bundle.css`, the embeddable stylesheet (brand vars, base.css, inlined Inter)"
-raw_args = true
-run = "node bin/make-embed-bundle.ts"
 
 [tasks."make:social"]
 description = "Regenerate the GitHub social preview"
