@@ -14,13 +14,13 @@ type Props = {
   sizes?: string | undefined;
   // The page's first image above the fold: fetched first, never lazily.
   priority?: boolean | undefined;
-  width?: number | undefined;
-  noZoom?: boolean | undefined;
+  // A markdown image's `|width` and `|nozoom` modifiers (src/lib/markdown/prose.ts).
+  width?: number | `${number}` | undefined;
+  'data-no-zoom'?: string | undefined;
 };
 
-const { src, alt = '', class: className, priority = false, width, noZoom = false } = Astro.props;
+const { src, alt = '', class: className, priority = false, width, 'data-no-zoom': noZoom } = Astro.props;
 const sizes = Astro.props.sizes ?? (width ? `(min-width: 600px) ${width}px, 100vw` : '(max-width: 720px) 100vw, 672px');
-const zoom = noZoom ? { 'data-no-zoom': '' } : {};
 ---
 
 {
@@ -32,7 +32,7 @@ const zoom = noZoom ? { 'data-no-zoom': '' } : {};
       loading={priority ? 'eager' : 'lazy'}
       decoding={priority ? 'sync' : 'async'}
       fetchpriority={priority ? 'high' : undefined}
-      {...zoom}
+      data-no-zoom={noZoom}
     />
   ) : (
     <AstroImage
@@ -44,7 +44,7 @@ const zoom = noZoom ? { 'data-no-zoom': '' } : {};
       sizes={sizes}
       {...(width ? { width } : {})}
       priority={priority}
-      {...zoom}
+      data-no-zoom={noZoom}
     />
   )
 }

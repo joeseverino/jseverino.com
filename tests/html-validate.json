@@ -17,6 +17,7 @@
     "aria-hidden-body": "error",
     "aria-allowed-attr": "error",
     "no-deprecated-aria-attr": "error",
-    "no-unknown-attributes": "error"
+    "no-unknown-attributes": "error",
+    "no-missing-references": "error"
   }
 }

@@ -19,12 +19,12 @@ const breadcrumbs = [{ name: 'Home', url: '/' }, ...parents, { name: page.title,
 ---
 
 <BaseLayout
-  seo={{ title: page.title, description: page.description, path: page.path, breadcrumbs, ...(pageType ? { pageType } : {}) }}
-  {...(preconnect ? { preconnect } : {})}
+  seo={{ title: page.title, description: page.description, path: page.path, breadcrumbs, pageType }}
+  preconnect={preconnect}
 >
   <main id="main" class:list={['content-page', mainClass]}>
     <div class="content-flow">
-      <PageHero title={page.title} {...(lede ? { description: page.intro ?? page.description } : {})} />
+      <PageHero title={page.title} description={lede ? (page.intro ?? page.description) : undefined} />
       {
         prose ? (
           <div class="prose">

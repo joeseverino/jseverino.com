@@ -40,16 +40,8 @@
       view.alt = img.alt;
 
       const figcaption = img.closest('figure')?.querySelector('figcaption');
-      if (figcaption) {
-        caption.replaceChildren(...Array.from(figcaption.childNodes, (node) => node.cloneNode(true)));
-        caption.hidden = false;
-      } else if (img.alt) {
-        caption.replaceChildren(img.alt);
-        caption.hidden = false;
-      } else {
-        caption.replaceChildren();
-        caption.hidden = true;
-      }
+      caption.replaceChildren(...(figcaption?.cloneNode(true).childNodes ?? [img.alt]));
+      caption.hidden = !caption.textContent;
 
       dialog.showModal();
       dialog.focus({ preventScroll: true });

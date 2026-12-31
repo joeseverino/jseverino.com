@@ -2,8 +2,8 @@
 // Prose runs sit in the page's wrapper: .home-content on the home page, .prose elsewhere.
 import { render, type CollectionEntry } from 'astro:content';
 import ContactForm from '#components/ContactForm.astro';
+import Image from '#components/Image.astro';
 import { CONTENT_RUN, PLACEHOLDERS } from '#lib/markdown/index.ts';
-import ContentImage from './ContentImage.astro';
 import FeaturedProjects from './FeaturedProjects.astro';
 import HomeRun from './HomeRun.astro';
 import ProseRun from './ProseRun.astro';
@@ -22,7 +22,7 @@ const placeholders = {
   'technology-cloud': TechnologyCloud,
   'contact-form': ContactForm,
 } satisfies Record<(typeof PLACEHOLDERS)[number], unknown>;
-const components = { img: ContentImage, ...placeholders, [CONTENT_RUN]: runs === 'home' ? HomeRun : ProseRun };
+const components = { img: Image, ...placeholders, [CONTENT_RUN]: runs === 'home' ? HomeRun : ProseRun };
 ---
 
 <Content components={components} />

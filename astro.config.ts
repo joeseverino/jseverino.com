@@ -47,7 +47,8 @@ export default defineConfig({
     enabled: false,
   },
   server: {
-    ...(devHost && { host: true }),
+    host: devHost,
+    allowedHosts: devAllowedHosts,
     ...(devPort && { port: devPort }),
   },
   // Site plugins in src/lib/markdown/; MDX lets images render as <Image>.
@@ -91,9 +92,6 @@ export default defineConfig({
       // leaves lightningcss with no targets, and then it folds `animation-timeline` into the
       // `animation` shorthand, which no browser parses.
       cssTarget: ['chrome123', 'firefox121', 'safari26.2', 'ios26.2'],
-    },
-    server: {
-      allowedHosts: devAllowedHosts,
     },
   },
 });
