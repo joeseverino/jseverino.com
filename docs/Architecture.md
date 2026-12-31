@@ -51,7 +51,7 @@ Each schema has one versioned source. [`contracts/content.v1.json`](../contracts
 The Software tab of `/portfolio` is not vault-synced. Its repository facts (which repos, description, primary language, last push) come from the GitHub account's public repos, so a repo's GitHub description is its card's on the next snapshot:
 
 - [`src/lib/github.ts`](../src/lib/github.ts) reads the committed snapshot [`src/data/github-repos.json`](../src/data/github-repos.json), so builds never call GitHub and need no token. `mise run snapshot:github` refreshes it after a description changes or a repo is added.
-- [`src/data/package-registry.json`](../src/data/package-registry.json) is the matching snapshot of PyPI and npm versions and monthly downloads. `mise run snapshot:software` refreshes it after a package publishes, and writes nothing if any lookup fails.
+- [`src/data/package-registry.json`](../src/data/package-registry.json) is the matching snapshot of npm versions and monthly downloads. `mise run snapshot:software` refreshes it after a package publishes, and writes nothing if any lookup fails.
 - [`src/lib/software.config.ts`](../src/lib/software.config.ts) is the one hand-kept input: the skip list, featured set, order, writeup cross-links, and the package mappings GitHub cannot know. [`src/lib/software.ts`](../src/lib/software.ts) composes it with the snapshots.
 
 Registry requests time out after five seconds, response bodies included.
@@ -139,7 +139,7 @@ Encodes are cached in `ASTRO_CACHE_DIR`, under the shared cache root, so a build
 
 ## 11. Build output
 
-`mise run build` writes Cloudflare's Build Output under `.cloudflare/output/v1/`: the Worker's config and bundle, and the static site in its assets directory, which `astro preview` serves and `cf` deploys. [`src/lib/build-output.ts`](../src/lib/build-output.ts) is the one place that names the paths; the CI jobs that install no packages import it, so it writes them out, and a unit test holds them to Cloudflare's own `@cloudflare/build-output-utils`. [`bin/build-static.ts`](../bin/build-static.ts) runs `astro build`, then fills the CSP. Production ships that build unchanged, and a preview wraps it afterwards (`mise run preview:wrap`, [Deployment Preview Review](./Deployment-Preview-Review.md)). `astro build` runs with `--silent`, so a passing build prints only the CSP line and a failing one still prints Astro's error; `--timings` keeps Astro's log, and `site --json` switches it to Astro's JSON logger ([Site CLI](./Site-CLI.md)).
+`mise run build` writes Cloudflare's Build Output under `.cloudflare/output/v1/`: the Worker's config and bundle, and the static site in its assets directory, which `astro preview` serves and `cf` deploys. [`src/lib/build-output.ts`](../src/lib/build-output.ts) is the one place that names the paths; the CI jobs that install no packages import it, so it writes them out, and a unit test holds them to Cloudflare's own `@cloudflare/build-output-utils`. [`bin/build-static.ts`](../bin/build-static.ts) runs `astro build`, then writes the embeddable stylesheet and fills the CSP. Production ships that build unchanged, and a preview wraps it afterwards (`mise run preview:wrap`, [Deployment Preview Review](./Deployment-Preview-Review.md)). `astro build` runs with `--silent`, so a passing build prints only the CSP line and a failing one still prints Astro's error; `--timings` keeps Astro's log, and `site --json` switches it to Astro's JSON logger ([Site CLI](./Site-CLI.md)).
 
 ```text
 .cloudflare/output/v1/workers/default/

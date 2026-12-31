@@ -74,9 +74,8 @@ Beside these, `checks:lint` holds source rules through Biome and the plugins in
   text. A class stays only where the test measures that component's own style
   or shoots it alone. A lookup for an element that ships hidden passes
   `includeHidden`, so a hidden assertion still names a real element.
-- **Readiness is a condition.** A spec waits on `settle()` (fonts and eager
-  images), `expect.poll`, or the page's own events, never a sleep or
-  `networkidle`.
+- **Readiness is a condition.** A spec waits on Playwright's own assertions,
+  `expect.poll`, or the page's own events, never a sleep or `networkidle`.
 - **Turnstile stays out.** A spec that does not test the challenge aborts its
   script (`withoutTurnstile`), since its always-pass key solves on its own
   schedule. The contact spec writes the token field the widget writes.
