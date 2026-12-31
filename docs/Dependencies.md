@@ -18,11 +18,10 @@ this repository's rules, each with a `description`:
 - Every update short of a major waits 7 days after its release, npm included
   (the preset's own npm rule holds only three), then lands in one weekly pull
   request.
-- Astro and its `@astrojs/*` integrations move in a pull request of their own,
-  and so does `sitedrift`, which is bundled into the Worker. `@playwright/test`
-  and the Playwright image the `e2e` job runs in move together, majors included,
-  since the image's browsers serve only the release of the same version.
-- Each major comes on its own, except the holds below, which are disabled.
+- Each major comes on its own, with two exceptions that move as a set: Astro,
+  its `@astrojs/*` integrations and `cf`, and `@playwright/test` with the image
+  the `e2e` job runs in. The holds below are disabled.
+- mise's own release comes on its own (`.github/renovate.json` says why).
 - Renovate's mise manager moves each mise tool, Node and npm included, across
   `mise.toml` and `mise.lock` together.
 - npm itself keeps a lockfile refresh to the same 7 days
@@ -79,19 +78,22 @@ hold, so the repository runs the newest: an npm override in `package.json`.
 | Package | Bridge | Remove when |
 | :--- | :--- | :--- |
 | `sharp` | `miniflare` pins `sharp` exactly, behind the root release. `overrides` gives it `$sharp`, the root pin, so one copy installs. | `miniflare` pins the root `sharp` or a newer one. |
+| `ws` | `miniflare` and `@cloudflare/vite-plugin` pin `ws` 8.23.1, which has published advisories. `overrides` gives every dependent the patched release. | Both pin `ws` 8.23.4 or newer. |
+| `css-select`, `css-what` | `svgo`, which Astro installs, asks for majors with published advisories. `overrides` gives it the patched majors. | `svgo` depends on `css-select` 7 and `css-what` 8. |
 
 ## One copy of each toolchain package
 
 The lockfile installs one copy each of `esbuild`, `sharp`, `workerd`,
 `miniflare`, `@cloudflare/config` and `@cloudflare/build-output-utils` across
 Astro, Vite, the Cloudflare adapter and `cf`, which `checks:repo-policy`
-enforces. `cf`, the adapter and `@cloudflare/build-output-utils` move in one
-Renovate pull request, so the Build Output the adapter writes is the one `cf`
+enforces. `cf`, the adapter and `@cloudflare/build-output-utils` move in the
+same Renovate pull request, so the Build Output the adapter writes is the one `cf`
 reads. A second copy is settled by a pin, a hold
 or a bridge above, then `npm dedupe`: an update applied to an existing lock can
 leave a nested copy of a package the new versions already share. An override is
-added only for a duplicate native binary or a split `esbuild`, with a row under
-Bridges naming the dependent that pins it and the condition for removal.
+added only for a duplicate native binary, a split `esbuild` or an advisory
+fixed in a release a dependent does not take yet, with a row under Bridges
+naming the dependent that pins it and the condition for removal.
 
 ## Advisories
 
@@ -104,8 +106,9 @@ in the repository's security tab.
 
 ## Reviewing an update
 
-Every version change arrives as a Renovate pull request; none is installed by
-hand, which would skip the release-age hold. Before merging one:
+Renovate proposes every version change. The owner can also ask for the newest
+releases at once, ahead of the hold; that change moves the same files and runs
+the same checks. Before merging either:
 
 1. The lockfile diff keeps the platform binaries for both macOS and Linux (a
    lock regenerated on one platform can drop the other's).

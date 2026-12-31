@@ -1,6 +1,6 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "description": "Every pin in the repository, proposed as one weekly pull request, sitedrift, Astro, mise and each major on their own, security fixes at once.",
+  "description": "Every pin in the repository, proposed as one weekly pull request, with mise and each major on their own and security fixes at once.",
   "extends": ["config:best-practices", ":semanticCommits", ":semanticCommitTypeAll(build)", ":semanticCommitScope(deps)"],
   "schedule": ["* * * * 1"],
   "minimumReleaseAge": "7 days",
@@ -40,26 +40,16 @@
       "groupName": "mise"
     },
     {
-      "description": "Astro and its integrations release together and are tested together.",
-      "matchPackageNames": ["astro", "@astrojs/**"],
-      "matchUpdateTypes": ["minor", "patch", "digest", "pin", "pinDigest"],
-      "groupName": "astro"
-    },
-    {
-      "description": "The e2e job runs in Playwright's image, whose browsers serve only the @playwright/test release of the same version, so the two move in one pull request, majors included.",
+      "description": "The e2e job runs in Playwright's image, whose browsers serve only the @playwright/test release of the same version, so a major of either moves both.",
       "matchPackageNames": ["@playwright/test", "mcr.microsoft.com/playwright"],
+      "matchUpdateTypes": ["major"],
       "groupName": "playwright"
     },
     {
-      "description": "sitedrift is bundled into the production edge functions, so it comes alone and is merged by hand.",
-      "matchPackageNames": ["sitedrift"],
-      "groupName": "sitedrift",
-      "automerge": false
-    },
-    {
-      "description": "cf, the adapter's @cloudflare/vite-plugin and @cloudflare/build-output-utils share @cloudflare/config, the Build Output reader and miniflare, so one copy of each and of workerd installs only when they move together, which checks:repo-policy enforces (docs/Dependencies.md).",
-      "matchPackageNames": ["cf", "@astrojs/cloudflare", "@cloudflare/build-output-utils"],
-      "groupName": "cloudflare"
+      "description": "Astro and its integrations declare each other's majors as peers, and the adapter shares @cloudflare/config, the Build Output reader and miniflare with cf, so one copy of each installs only when they move together, which checks:repo-policy enforces (docs/Dependencies.md).",
+      "matchPackageNames": ["astro", "@astrojs/**", "cf", "@cloudflare/build-output-utils"],
+      "matchUpdateTypes": ["major"],
+      "groupName": "astro and cloudflare"
     },
     {
       "description": "The types describe the Node runtime mise.toml pins; a newer major would type APIs that Node does not have, so its majors move with a Node major (docs/Dependencies.md).",

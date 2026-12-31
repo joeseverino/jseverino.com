@@ -26,7 +26,9 @@
     // Command-line tools the gates under mise-tasks/ run: html-validate
     // (built:html), jscpd (checks:duplication).
     "html-validate",
-    "jscpd"
+    "jscpd",
+    // The runtime cf and the adapter install, whose own copy checks:repo-policy reads.
+    "workerd"
   ],
   "ignoreBinaries": [
     // tests/unit/link-check-workflow.test.ts runs mise itself, which no npm

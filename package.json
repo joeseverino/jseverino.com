@@ -15,13 +15,13 @@
     "@astrojs/mdx": "8.2.1",
     "@astrojs/rss": "4.0.20",
     "@astrojs/sitemap": "3.7.8",
-    "astro": "7.5.3",
-    "js-yaml": "5.6.1",
+    "astro": "7.5.7",
+    "js-yaml": "5.6.2",
     "satteri": "0.11.7",
     "sitedrift": "0.5.0"
   },
   "devDependencies": {
-    "@astrojs/cloudflare": "15.0.0",
+    "@astrojs/cloudflare": "15.0.1",
     "@astrojs/ts-content-mapper": "0.2.1",
     "@axe-core/playwright": "4.14.1",
     "@cloudflare/build-output-utils": "1.0.5",
@@ -29,17 +29,17 @@
     "@types/hast": "3.0.5",
     "@types/mdast": "4.0.4",
     "@types/node": "26.6.12",
-    "ajv": "8.20.0",
+    "ajv": "8.21.0",
     "branding-engine": "0.9.3",
     "cf": "1.4.0",
     "chrome-launcher": "1.2.3",
     "esbuild": "0.28.2",
     "fast-check": "5.0.1",
     "html-validate": "11.30.0",
-    "jscpd": "5.4.4",
-    "knip": "6.58.0",
+    "jscpd": "5.5.0",
+    "knip": "6.59.0",
     "lighthouse": "13.9.1",
-    "oxc-parser": "0.164.0",
+    "oxc-parser": "0.165.1",
     "severino-brand": "https://github.com/joeseverino/severino-brand/releases/download/v2.0.0/severino-brand-2.0.0.tgz",
     "sharp": "0.35.6",
     "string-width": "9.0.0",
@@ -47,7 +47,12 @@
     "vite": "8.4.6"
   },
   "overrides": {
-    "sharp": "$sharp"
+    "sharp": "$sharp",
+    "ws": "8.23.4",
+    "svgo": {
+      "css-select": "7.0.0",
+      "css-what": "8.1.0"
+    }
   },
   "allowScripts": {
     "esbuild": false,

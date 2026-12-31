@@ -31,7 +31,7 @@ runs:
     # install and every later `mise run` see the same list. The action's cache
     # of installed tools stays off: nothing verifies a restored install.
     - name: Install mise and the tools
-      uses: jdx/mise-action@c722c743dbd892aaee8cd40b27c07c71f159aa28 # v5.7.0
+      uses: jdx/mise-action@186c1e6956aee58542de6e7351b962c1cfdb5f59 # v5.9.0
       with:
         version: ${{ steps.mise.outputs.version }}
         cache: false

@@ -19,7 +19,7 @@
 
 # The mise these tasks run on: the floor for every machine and the release CI
 # installs (.github/actions/setup). Renovate moves it after its release-age hold.
-min_version = "2026.12.16"
+min_version = "2026.12.22"
 
 [settings]
 # [deps.npm] needs it.
@@ -100,14 +100,14 @@ node = "26.15.1"
 # manager writes package-lock.json with this release.
 npm = "12.2.3"
 lychee = "0.24.2"
-biome = "2.6.7"
-zizmor = { version = "1.33.1", lazy = true }
-arbitre = { version = "3.1.0", lazy = true }
+biome = "2.6.12"
+zizmor = { version = "1.34.0", lazy = true }
+arbitre = { version = "3.2.0", lazy = true }
 # checks:shellcheck, and arbitre on every workflow `run:` script.
 shellcheck = { version = "0.12.0", lazy = true }
 # make:font's uvx.
 uv = { version = "0.14.0", lazy = true }
-vale = { version = "3.33.1", lazy = true }
+vale = { version = "3.33.2", lazy = true }
 
 # ------------------------------------------------------------ entry points
 # The aggregates CI's jobs and the inner loop run, and the builds they serve.
